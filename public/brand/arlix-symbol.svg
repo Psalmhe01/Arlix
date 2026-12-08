@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 348" width="240" height="348" role="img" aria-labelledby="arlix-symbol-title"><title id="arlix-symbol-title">ARLIX folded A symbol</title><defs>
+  <clipPath id="arlix-left-leg"><path d="M84 0H144L64 336Q32 340 0 348Z"/></clipPath>
+  <linearGradient id="arlix-fold" x1="62" y1="99" x2="118" y2="83" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity=".25"/>
+  </linearGradient>
+  <linearGradient id="arlix-bar-fold" x1="96" y1="234" x2="145" y2="224" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity=".18"/>
+  </linearGradient>
+</defs><path fill="#B20710" d="M51 213H185L196 255H41Z"/>
+<path fill="url(#arlix-bar-fold)" d="M51 213H185L196 255H41Z"/>
+<path fill="#B20710" d="M84 0H144L64 336Q32 340 0 348Z"/>
+<g clip-path="url(#arlix-left-leg)"><path fill="url(#arlix-fold)" d="M72 0H144L176 160L113 167Z"/></g>
+<path fill="#E50914" d="M84 0H144L240 348Q207 340 175 336Z"/></svg>

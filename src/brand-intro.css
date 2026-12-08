@@ -1,0 +1,257 @@
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: #000;
+  color: #fff;
+  outline: none;
+}
+.brand-intro__halo {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 49%, #50030936, transparent 46%);
+  opacity: 0;
+  animation: arlix-intro-halo var(--intro-duration) linear both;
+}
+.brand-intro__camera {
+  width: var(--intro-a-width);
+  aspect-ratio: 240 / 348;
+  transform-origin: center;
+  animation: arlix-intro-camera var(--intro-duration) ease-in-out both;
+}
+.brand-intro__a {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.brand-intro__ribbon {
+  animation-duration: var(--intro-duration);
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.18, 1);
+}
+.brand-intro__ribbon--left {
+  animation-name: arlix-ribbon-up;
+}
+.brand-intro__ribbon--right {
+  animation-name: arlix-ribbon-down;
+}
+.brand-intro__ribbon--bar {
+  animation-name: arlix-ribbon-across;
+}
+.brand-intro__fiber {
+  fill: var(--fiber-red);
+  color: var(--fiber-red);
+  opacity: 0;
+  transform-origin: 0 0;
+  transform: var(--fiber-source);
+  will-change: transform, opacity;
+  animation: arlix-intro-fiber var(--intro-duration) cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+.brand-intro__fiber:nth-child(11n + 1) {
+  filter: drop-shadow(0 0 2.4px currentColor);
+}
+.brand-intro__fiber:nth-child(5n) {
+  filter: blur(0.25px);
+}
+.brand-intro__shutter {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  opacity: 0;
+  animation: arlix-intro-shutter var(--intro-duration) linear both;
+}
+.brand-intro__controls {
+  position: absolute;
+  z-index: 3;
+  left: max(5vw, env(safe-area-inset-left));
+  right: max(5vw, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.brand-intro__control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: #0005;
+  color: #a9a9a9;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 150ms,
+    border-color 150ms;
+}
+.brand-intro__control:hover {
+  color: #fff;
+  border-color: #ffffff50;
+}
+.brand-intro__control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  color: #fff;
+}
+@keyframes arlix-ribbon-up {
+  0%, 2.7% {
+    clip-path: inset(100% 0 0 0);
+    opacity: 1;
+  }
+  19.3%, 39% {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+  46%, 100% {
+    clip-path: inset(0);
+    opacity: 0;
+  }
+}
+@keyframes arlix-ribbon-down {
+  0%, 8.2% {
+    clip-path: inset(0 0 100% 0);
+  }
+  26.8%, 39% {
+    clip-path: inset(0);
+  }
+  49%, 100% {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+@keyframes arlix-ribbon-across {
+  0%, 18% {
+    clip-path: inset(0 100% 0 0);
+  }
+  28%, 35.2% {
+    clip-path: inset(0);
+  }
+  44%, 100% {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes arlix-intro-camera {
+  0% {
+    transform: scale(0.94);
+  }
+  28%, 36% {
+    transform: scale(1);
+  }
+  44% {
+    transform: scale(0.98);
+  }
+  54%, 100% {
+    transform: scale(1);
+  }
+}
+@keyframes arlix-intro-fiber {
+  0%, 34% {
+    opacity: 0;
+    transform: var(--fiber-source);
+    fill: var(--fiber-red);
+    color: var(--fiber-red);
+  }
+  43% {
+    opacity: var(--fiber-opacity);
+    transform: var(--fiber-source);
+    fill: var(--fiber-red);
+    color: var(--fiber-red);
+  }
+  54% {
+    opacity: var(--fiber-opacity);
+    transform: var(--fiber-bundle);
+    fill: var(--fiber-red);
+    color: var(--fiber-red);
+  }
+  60% {
+    opacity: var(--fiber-opacity);
+    transform: var(--fiber-tall);
+    fill: var(--fiber-red);
+    color: var(--fiber-red);
+  }
+  73% {
+    opacity: var(--fiber-opacity);
+    transform: var(--fiber-spread);
+    fill: var(--fiber-color);
+    color: var(--fiber-color);
+  }
+  84% {
+    opacity: var(--fiber-opacity);
+    transform: var(--fiber-drift);
+    fill: var(--fiber-color);
+    color: var(--fiber-color);
+  }
+  100% {
+    opacity: 0;
+    transform: var(--fiber-exit);
+    fill: var(--fiber-color);
+    color: var(--fiber-color);
+  }
+}
+@keyframes arlix-intro-halo {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  36% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes arlix-intro-shutter {
+  0%,
+  87% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.brand-intro[data-reduced] .brand-intro__camera {
+  animation: none;
+  transform: none;
+  opacity: 1;
+}
+.brand-intro[data-reduced] .brand-intro__ribbon {
+  animation: none;
+  clip-path: none;
+  opacity: 1;
+}
+.brand-intro[data-reduced] .brand-intro__halo,
+.brand-intro[data-reduced] .brand-intro__fibers,
+.brand-intro[data-reduced] .brand-intro__shutter {
+  display: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-intro__camera,
+  .brand-intro__ribbon {
+    animation: none;
+    transform: none;
+    clip-path: none;
+    opacity: 1;
+  }
+  .brand-intro__halo,
+  .brand-intro__fibers,
+  .brand-intro__shutter {
+    display: none;
+    animation: none;
+  }
+  .brand-intro__control {
+    transition: none;
+  }
+}

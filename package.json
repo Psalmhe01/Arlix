@@ -1,0 +1,22 @@
+{
+  "name": "arlix", "version": "0.1.0", "private": true, "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "tsx server/dev.ts", "build": "tsc --noEmit && vite build",
+    "preview": "tsx server/dev.ts --production", "test": "tsx --test tests/*.test.ts",
+    "setup": "node scripts/setup-local.mjs", "password": "node scripts/pin.mjs", "pin": "node scripts/pin.mjs",
+    "upload": "node --env-file=.env.local scripts/upload.mjs",
+    "subtitles": "tsx scripts/srt-to-vtt.ts"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.1.0", "@upstash/ratelimit": "^2.0.0", "@upstash/redis": "^1.35.0",
+    "@vercel/blob": "^2.3.0", "express": "^5.1.0", "lucide-react": "^0.468.0",
+    "motion": "^12.0.0", "react": "^19.1.0", "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0", "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0", "@types/node": "^22.15.0", "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0", "@vercel/node": "^5.1.0", "@vitejs/plugin-react": "^4.5.0",
+    "tsx": "^4.19.0", "typescript": "~5.8.3", "vite": "^6.3.5"
+  }
+}

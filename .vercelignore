@@ -1,0 +1,5 @@
+.env*
+private-media
+tests
+work
+node_modules
