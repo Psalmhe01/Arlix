@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { configurationReady, pinConfigurationReady, createSession, getSession, isProfileId, sameOrigin, sessionCookie, verifyPin } from './auth.ts';
-import { catalog } from './content.ts';
+import { catalog, mediaVisibleToProfile, titlesForProfile } from './content.ts';
 import { allowPinAttempt } from './rate-limit.ts';
 import { serveMedia } from './media.ts';
 
@@ -57,9 +57,16 @@ export async function handler(req: IncomingMessage, res: ServerResponse) {
       res.setHeader('Set-Cookie', sessionCookie('', true));
       return json(res, 200, { authenticated: false, profile: null });
     }
-    if (!getSession(req)) return json(res, 401, { error: 'Choose a profile to continue.' });
-    if (action === 'catalog' && req.method === 'GET') return json(res, 200, { ...catalog, profiles });
-    if (action === 'media' && (req.method === 'GET' || req.method === 'HEAD')) return await serveMedia(url.searchParams.get('id') ?? '', req, res);
+    const session = getSession(req);
+    if (!session) return json(res, 401, { error: 'Choose a profile to continue.' });
+    if (action === 'catalog' && req.method === 'GET') {
+      return json(res, 200, { ...catalog, profiles, titles: titlesForProfile(session.profile) });
+    }
+    if (action === 'media' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const id = url.searchParams.get('id') ?? '';
+      if (!mediaVisibleToProfile(id, session.profile)) { res.writeHead(404).end(); return; }
+      return await serveMedia(id, req, res);
+    }
     return json(res, 404, { error: 'This scene could not be found.' });
   } catch (error) {
     if (req.aborted && res.destroyed && error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE') return;

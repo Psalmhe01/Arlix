@@ -19,14 +19,14 @@ Open **http://127.0.0.1:5173**. The profile picker is the first screen. Her peop
 
 ## Edit the content
 
-**`server/content.ts`** is the content source. Edit the titles, descriptions, profiles, story chapters, tags, letters, and premiere time here. Content is fetched after the server issues a selected-profile session; it is not compiled into the public JavaScript bundle. Restart the dev server after editing server files; frontend edits reload automatically.
+**`server/content.ts`** is the content source. Edit the titles, descriptions, profiles, story chapters, tags, letters, and premiere time here. Content is fetched after the server issues a selected-profile session. `npm run dev` reloads server code when it changes. Refresh the page if it still shows the previous catalog.
 
 - `src/App.tsx`: layouts, components, navigation, intro, player, letters, and gallery.
 - `src/styles.css`: colors, typography, spacing, and responsive layouts. Tailwind is also configured.
 - `public/art/`: **public decorative stock placeholders only**. Never place Rejoice's photos or videos here.
 - `private-media/`: local personal media; ignored by Git and deployment.
 
-The sample text explicitly invites replacement. The photos are decorative stock imagery, not Rejoice or her real memories. Add real photos through the protected media map below. No Netflix artwork, logo, source code, or audio has been copied.
+The sample text explicitly invites replacement. The photos are decorative stock imagery. Add real photos through the protected media map below.
 
 ## Add protected photos and videos
 
@@ -36,6 +36,7 @@ The sample text explicitly invites replacement. The photos are decorative stock 
 ```ts
 'photo-01': { pathname: 'rejoice/photo-01.jpg', contentType: 'image/jpeg' },
 'birthday-film': { pathname: 'rejoice/birthday-film.mp4', contentType: 'video/mp4' },
+'episode-thumbnail': { pathname: 'rejoice/episode.webp', contentType: 'image/webp' },
 ```
 
 3. Use it on a title:
@@ -47,9 +48,13 @@ artwork: '/api/index?action=media&id=photo-01',
 gallery: [{ mediaId: 'photo-01', caption: 'Your real caption here' }],
 // A film (or mediaId on an episode):
 videoId: 'birthday-film',
+// Episode thumbnail (use a frame from the episode video):
+thumbnailId: 'episode-thumbnail',
 ```
 
-Every media request, including direct links and video ranges, requires a signed selected-profile session. A guest session is issued openly when a visitor chooses Her people, so the shared collection is accessible to visitors without a password. Rejoice’s PIN protects entry to her profile; it does not hide shared media from guests. File paths come only from the server's allowlist. Personal media is not embedded in the frontend, public folder, or Git history. Only JPG, PNG, WebP, AVIF, MP4, WebM, selected audio formats, and WebVTT subtitles are allowed; HTML and SVG uploads are intentionally excluded.
+Episode thumbnails use the same protected media map as the videos. The series cover appears when a thumbnail is missing or fails to load. Upload thumbnails to matching private Blob paths with the videos when deploying.
+
+Every media request, including direct links and video ranges, requires a signed selected-profile session. Her people can browse the shared collection without a PIN. Set `profileOnly: 'rejoice'` on a title to show it exclusively on Rejoice’s profile and protect any media attached only to that title. This is set on Our Kind of Days. File paths come from the server’s allowlist. Personal media stays in private storage. Supported file types include JPG, PNG, WebP, AVIF, MP4, WebM, selected audio formats, and WebVTT subtitles.
 
 For deployment, create a **PRIVATE Vercel Blob store** and connect it to the Vercel project. Set its `BLOB_READ_WRITE_TOKEN` locally in `.env.local` to upload:
 
@@ -104,14 +109,14 @@ Public placeholder artwork from Unsplash, identified by original image URLs:
 
 ## Media player controls
 
-The watch page fills the viewing area with a custom player based on the supplied Netflix mobile reference. The site header and navigation stay out of the viewing area. Pressing Play the film requests playback; browsers that block autoplay show the central play button.
+The watch page fills the viewing area with a custom player based on the supplied Netflix mobile reference. The 4.4-second ARLIX intro plays before each film or episode, including on resume and on automatic episode changes. Saved progress starts with the main video, and the player continues to the main video if the intro fails to load. If the browser blocks autoplay with sound, the player tries muted playback. If it also blocks muted autoplay, use the central Play button. The controls hide after 1.6 seconds of inactivity during playback.
 
 - Play/pause: center button or Space/K. Jump back/forward 10 seconds: the round buttons or left/right arrow keys. Drag the red timeline to seek.
 - Playback speed: 0.5x through 2x. Lock disables seeking and playback shortcuts until Unlock controls or Escape.
 - Video brightness: the sun slider. Audio: mute button, volume slider, or M. Up/down arrows adjust volume.
 - Fullscreen: the corner button or F, where the browser supports it. The player still fills its browser viewport when native fullscreen is unavailable.
 - Audio & Subtitles shows the original audio and any caption tracks available on the video. No subtitle files have been supplied for Becoming Rejoice.
-- Episodes and Next Episode appear only for episodic titles; Next Episode requires an attached video. Becoming Rejoice stays one film.
+- When the next episode has an attached video, Up Next appears about five seconds before the current one finishes. It advances at the end unless you select Stay here.
 - Casting is disabled for protected playback. A receiver would need its own authorized delivery flow; the player does not expose private videos through a public URL.
 
 Progress saves during playback, after a seek, when paused, and when leaving the player. The close button returns to the film's detail page.
@@ -138,7 +143,7 @@ Open the ÀRÍKẸ́ detail page and choose Play Episode 1 or any item in the Ep
 
 Each episode uses its own progress key (for example arike:episode-2), even though the video is shared. Continue Watching and the detail page choose the most recently watched episode. Finishing an episode offers the next one, and finishing Episode 5 removes the series from Continue Watching.
 
-To replace an intro with a finished episode later, put the new video in private-media/arike-omo-adewale/, add an allowlisted ID/path to the media map, and change that episode's mediaId. Keep episode IDs unique and stable to preserve saved progress. Upload the matching file to the PRIVATE Blob store for deployment. Restart the local dev server after editing server/content.ts.
+To replace an intro with a finished episode later, put the new video in private-media/arike-omo-adewale/, add an allowlisted ID/path to the media map, and change that episode's mediaId. Keep episode IDs unique and stable to preserve saved progress. Upload the matching file to the PRIVATE Blob store for deployment.
 
 
 ## Private subtitles and local transcription
@@ -185,7 +190,14 @@ Subtitle appearance follows the supplied reference: bold white Arial/Helvetica t
 
 Choosing a profile plays a 4.4-second animation: the folded red A assembles from three ribbons and holds briefly. Its crossbar and right stroke retract in reverse; the remaining ribbon resolves into individual red fibers and straightens into a narrow vertical bundle. Those same fibers extend to the screen height, spread into red, amber, magenta, violet, and blue light, then drift away before the app opens. It uses the existing ARLIX A geometry, with no separate light-curtain overlay or zoom through the solid logo.
 
-The original two-hit-and-whoosh MP3 is public/brand/arlix-intro.mp3 (about 71 KB). It is synthesized from tones and filtered noise, with no sampled Netflix audio. Playback starts directly from the profile-selection gesture for mobile browser compatibility. The intro has a Sound on/off control; the choice is remembered in the current tab. If the browser blocks playback, Enable sound appears and the animation continues normally.
+The intro uses `private-media/intro-audio/arlix-intro.m4a`, a 4.4-second edit of the supplied `Tudum.m4a`. The opening hit plays during the ribbon reveal and the swell carries into the colored strands. The final 0.75 seconds fade out. The Sound on/off choice is remembered in the current tab. If the browser blocks playback, Enable sound appears and the animation continues.
+
+Upload the profile intro soundtrack and the watch-player intro to the connected private Blob store when deploying.
+
+```powershell
+npm run upload -- private-media/intro-audio/arlix-intro.m4a intro-audio/arlix-intro.m4a
+npm run upload -- private-media/intro-audio/arlix-intro.mp4 intro-audio/arlix-intro.mp4
+```
 
 Skip intro or Escape stops both the animation and sound immediately. Reduced-motion users get a brief static A with no cinematic zoom or soundtrack. Auth expiration and leaving the app stop the audio as well.
 
@@ -193,8 +205,7 @@ To replay, use the profile menu to switch profiles, then choose a profile again.
 
 - src/BrandIntro.tsx: A geometry, light-strand palette, and overall timing.
 - src/brand-intro.css: ribbon reveal/retraction, fiber straightening/expansion, and reduced-motion styling.
-- src/introAudio.ts: gesture-started playback, volume, mute preference, and cleanup.
-- scripts/create-intro-sound.py: reproducible original sound synthesis using the existing local NumPy/PyAV authoring environment.
+- src/introAudio.ts: session-protected playback, volume, mute preference, and cleanup.
 
 The animation and sound are brand assets; personal media continues to use the protected catalog and authenticated media API.
 

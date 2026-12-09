@@ -476,6 +476,7 @@ function SiteShell() {
           <Route path="/my-list" element={<Collection kind="list" />} />
           <Route path="/search" element={<Collection kind="search" />} />
           <Route path="/season-20" element={<Premiere />} />
+          <Route path="/title/golden-hour" element={<Navigate to="/title/love-on-lens" replace />} />
           <Route path="/title/:id" element={<Detail />} />
           <Route path="/watch/:id" element={<Watch />} />
           <Route path="/" element={<Navigate to="/browse" replace />} />
@@ -680,7 +681,7 @@ const titleClass: Record<string, string> = {
   "dear-rejoice": "poster-script",
   "our-kind-of-days": "poster-bold",
   "twenty-reasons": "poster-reasons",
-  "golden-hour": "poster-serif",
+  "love-on-lens": "poster-serif",
   "season-20": "poster-bold",
 };
 function Poster({
@@ -933,7 +934,7 @@ function Detail() {
   const { id } = useParams();
   const { catalog, library, toggleList } = useArlix();
   const t = catalog.titles.find((t) => t.id === id);
-  const [tab, setTab] = useState(t?.category === "series" ? "chapters" : "story");
+  const [selectedTab, setTab] = useState(t?.category === "series" ? "chapters" : "story");
   const [letterOpen, setLetterOpen] = useState(false);
   useEffect(() => {
     setTab(t?.category === "series" ? "chapters" : "story");
@@ -946,6 +947,8 @@ function Detail() {
         text="There are plenty more memories waiting."
       />
     );
+  const hasPhotoCollection = t.category === "gallery" && (!t.videoId || Boolean(t.gallery?.length));
+  const tab = selectedTab === "gallery" && !hasPhotoCollection ? "story" : selectedTab;
   const listed = library.list.includes(t.id);
   const resume = resumeFor(t, library);
   const playableEpisode = resume?.episode ?? t.episodes?.find(item => item.mediaId);
@@ -955,9 +958,9 @@ function Detail() {
   const action = t.category === "series"
     ? playableEpisode ? `${resume?.progress ? "Continue" : "Play"} ${playableEpisode.title}` : "Explore the episodes"
     : t.category === "letter" ? "Open the letter"
-    : t.category === "gallery" ? "View the collection"
     : t.category === "premiere" ? "Visit the premiere"
-    : t.videoId ? "Play the film" : "Explore the chapters";
+    : t.videoId ? "Play the film"
+    : t.category === "gallery" ? "View the collection" : "Explore the chapters";
   function primaryAction() {
     if (t?.category === "letter") setLetterOpen(true);
     else {
@@ -1029,7 +1032,7 @@ function Detail() {
           {[
             "story",
             ...(t.episodes ? ["chapters"] : []),
-            ...(t.category === "gallery" ? ["gallery"] : []),
+            ...(hasPhotoCollection ? ["gallery"] : []),
           ].map((name) => (
             <button
               key={name}
@@ -1092,7 +1095,18 @@ function Detail() {
                   <div
                     className="episode-image"
                     style={{ backgroundImage: `url(${t.artwork})` }}
+                    aria-hidden="true"
                   >
+                    {e.thumbnailId && (
+                      <img
+                        key={e.thumbnailId}
+                        src={mediaUrl(e.thumbnailId)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onError={event => { event.currentTarget.hidden = true; }}
+                      />
+                    )}
                     <Play size={23} fill="currentColor" />
                   </div>
                   <div>
@@ -1426,6 +1440,7 @@ function Watch() {
       title={title}
       episode={playback.episode}
       src={playback.mediaId ? mediaUrl(playback.mediaId) : undefined}
+      introSrc={playback.mediaId ? mediaUrl("arlix-watch-intro") : undefined}
       initialProgress={library.progress[playback.key]}
       onProgress={progress => saveProgress(playback.key, progress)}
       onClose={() => navigate(`/title/${title.id}`)}

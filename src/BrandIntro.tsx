@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { rememberIntroMuted, type IntroAudio } from './introAudio';
+import { INTRO_DURATION_MS, rememberIntroMuted, type IntroAudio } from './introAudio';
 import './brand-intro.css';
 
-export const INTRO_DURATION_MS = 4400;
 const REDUCED_DURATION_MS = 850;
+const AUDIO_START_LIMIT_MS = 550;
 
 const palette = [
   ['#d90b15', '#ff3425', '#ff6743'],
@@ -70,10 +70,12 @@ export default function BrandIntro({ onComplete, sound }: { onComplete: () => vo
   const reduced = useReducedMotion();
   const done = useRef(onComplete);
   const finished = useRef(false);
+  const visualStartedAt = useRef(0);
   const root = useRef<HTMLElement>(null);
   const id = useId().replaceAll(':', '');
   const [muted, setMuted] = useState(sound?.audio.muted ?? true);
   const [blocked, setBlocked] = useState(false);
+  const [waitingForSound, setWaitingForSound] = useState(Boolean(sound));
   const [viewport, setViewport] = useState(viewportSize);
   const aWidth = Math.max(1, Math.min(viewport.width * 0.5, viewport.height * 0.24, 240));
   useEffect(() => {
@@ -90,17 +92,32 @@ export default function BrandIntro({ onComplete, sound }: { onComplete: () => vo
   }, [sound]);
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
-    const timer = setTimeout(complete, reduced ? REDUCED_DURATION_MS : INTRO_DURATION_MS);
     const shortcut = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); complete(); }
     };
     window.addEventListener('keydown', shortcut);
-    return () => { clearTimeout(timer); window.removeEventListener('keydown', shortcut); };
-  }, [complete, reduced]);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [complete]);
   useEffect(() => {
-    let mounted = true;
-    void sound?.ready.then(playing => { if (mounted) setBlocked(!playing); });
-    return () => { mounted = false; };
+    if (waitingForSound && !reduced) return;
+    visualStartedAt.current = performance.now();
+    const timer = setTimeout(complete, reduced ? REDUCED_DURATION_MS : INTRO_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [complete, reduced, waitingForSound]);
+  useEffect(() => {
+    if (!sound) return;
+    let pending = true;
+    function start(playing: boolean) {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      if (!playing) sound?.stop();
+      setBlocked(!playing);
+      setWaitingForSound(false);
+    }
+    const timer = setTimeout(() => start(false), AUDIO_START_LIMIT_MS);
+    void sound.ready.then(start);
+    return () => { pending = false; clearTimeout(timer); };
   }, [sound]);
 
   function toggleSound() {
@@ -109,14 +126,16 @@ export default function BrandIntro({ onComplete, sound }: { onComplete: () => vo
     sound.audio.muted = next;
     setMuted(next);
     rememberIntroMuted(next);
-    if (!next && sound.audio.paused) {
-      sound.audio.currentTime = Math.min(4.3, Math.max(0, (performance.now() - sound.startedAt) / 1000));
+    if (!next && sound.audio.paused && visualStartedAt.current > 0) {
+      const elapsed = (performance.now() - visualStartedAt.current) / 1000;
+      if (elapsed >= INTRO_DURATION_MS / 1000 - 0.1) return;
+      sound.audio.currentTime = elapsed;
       void sound.audio.play().then(() => setBlocked(false), () => setBlocked(true));
     }
   }
 
   return (
-    <main ref={root} tabIndex={-1} className="brand-intro" data-reduced={reduced || undefined} aria-label="ARLIX opening animation" style={{ '--intro-duration': `${INTRO_DURATION_MS}ms`, '--intro-a-width': `${aWidth}px` } as CSSProperties}>
+    <main ref={root} tabIndex={-1} className="brand-intro" data-reduced={reduced || undefined} data-waiting={waitingForSound || undefined} aria-label="ARLIX opening animation" style={{ '--intro-duration': `${INTRO_DURATION_MS}ms`, '--intro-a-width': `${aWidth}px` } as CSSProperties}>
       <h1 className="sr-only">ARLIX. Every moment, a story.</h1>
       <div className="brand-intro__halo" aria-hidden="true" />
       <div className="brand-intro__camera" aria-hidden="true">

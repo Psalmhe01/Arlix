@@ -5,7 +5,7 @@ import { createHmac } from 'node:crypto';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { authenticated, createSession, getSession, hashPin, sessionCookie, verifyPin, configurationReady, pinConfigurationReady, COOKIE, SESSION_SECONDS } from '../server/auth.ts';
 import { handler } from '../server/api.ts';
-import { media } from '../server/content.ts';
+import { catalog, media } from '../server/content.ts';
 import { byteRange } from '../server/media.ts';
 import { allowPinAttempt } from '../server/rate-limit.ts';
 
@@ -80,6 +80,43 @@ test('open guest entry and server-checked profile PIN sessions', async t => {
       const text = await response.text();
       assert(JSON.parse(text).titles.some((title: { id: string }) => title.id === 'season-20'));
       assert(!text.includes(process.env.ARLIX_SESSION_SECRET!)); assert(!text.includes('scrypt$'));
+    });
+    await t.test('only Rejoice receives Our Kind of Days and its attached media', async () => {
+      const guestHeaders = { Cookie: guestCookie };
+      const guest = await (await request('catalog', { headers: guestHeaders })).json();
+      const own = await (await request('catalog', { headers })).json();
+      assert(!guest.titles.some((title: { id: string }) => title.id === 'our-kind-of-days'));
+      assert(own.titles.some((title: { id: string }) => title.id === 'our-kind-of-days'));
+      assert(guest.titles.some((title: { id: string }) => title.id === 'arike'));
+
+      const privateTitle = catalog.titles.find(title => title.id === 'our-kind-of-days')!;
+      const reel = privateTitle.episodes![0];
+      const id = 'test-private-reel';
+      const thumbnailId = 'test-private-reel-thumbnail';
+      const pathname = '__arlix_test_private_reel.mp4';
+      await mkdir('private-media', { recursive: true });
+      await writeFile(`private-media/${pathname}`, '0123456789');
+      media[id] = { pathname, contentType: 'video/mp4' };
+      media[thumbnailId] = { pathname, contentType: 'image/webp' };
+      reel.mediaId = id;
+      reel.thumbnailId = thumbnailId;
+      try {
+        assert.equal((await request(`media&id=${id}`, { headers: { ...guestHeaders, Range: 'bytes=0-1' } })).status, 404);
+        assert.equal((await request(`media&id=${id}`, { method: 'HEAD', headers: guestHeaders })).status, 404);
+        assert.equal((await request(`media&id=${thumbnailId}`, { headers: guestHeaders })).status, 404);
+        const ownResponse = await request(`media&id=${id}`, { headers: { ...headers, Range: 'bytes=0-1' } });
+        assert.equal(ownResponse.status, 206);
+        assert.equal(await ownResponse.text(), '01');
+        const ownThumbnail = await request(`media&id=${thumbnailId}`, { method: 'HEAD', headers });
+        assert.equal(ownThumbnail.status, 200);
+        assert.equal(ownThumbnail.headers.get('content-type'), 'image/webp');
+      } finally {
+        delete reel.mediaId;
+        delete reel.thumbnailId;
+        delete media[id];
+        delete media[thumbnailId];
+        await rm(`private-media/${pathname}`);
+      }
     });
     await t.test('forged profile claims, old global sessions, and expired tokens are rejected', () => {
       const token = createSession('guests');

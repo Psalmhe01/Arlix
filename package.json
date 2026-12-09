@@ -2,7 +2,7 @@
   "name": "arlix", "version": "0.1.0", "private": true, "type": "module",
   "engines": { "node": ">=22.12.0" },
   "scripts": {
-    "dev": "tsx server/dev.ts", "build": "tsc --noEmit && vite build",
+    "dev": "tsx watch server/dev.ts", "build": "tsc --noEmit && vite build",
     "preview": "tsx server/dev.ts --production", "test": "tsx --test tests/*.test.ts",
     "setup": "node scripts/setup-local.mjs", "password": "node scripts/pin.mjs", "pin": "node scripts/pin.mjs",
     "upload": "node --env-file=.env.local scripts/upload.mjs",

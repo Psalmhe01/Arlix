@@ -1,6 +1,9 @@
 // EDIT HERE. This module stays on the server; visitors need a session to read it.
-import type { Catalog } from "../src/types.ts";
-export const catalog: Catalog = {
+import type { Catalog, Title } from "../src/types.ts";
+import type { ProfileId } from "./auth.ts";
+
+type CatalogTitle = Title & { profileOnly?: ProfileId };
+export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
   // Midnight in Chicago on December 11. Change the offset/time if the celebration is elsewhere.
   premiereAt: "2026-12-11T00:00:00-06:00",
   profiles: [
@@ -93,28 +96,32 @@ export const catalog: Catalog = {
           "title": "Episode 1: The Influencer",
           "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
           "duration": "208s",
-          "mediaId": "arike-ep1"
+          "mediaId": "arike-ep1",
+          "thumbnailId": "arike-ep1-thumbnail"
         },
         {
           "id": "episode-2",
           "title": "Episode 2: Akorin Ogo",
           "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
           "duration": "30s",
-          "mediaId": "arike-video"
+          "mediaId": "arike-video",
+          "thumbnailId": "arike-ep2-thumbnail"
         },
         {
           "id": "episode-3",
           "title": "Episode 3: The Goofball",
           "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
           "duration": "30s",
-          "mediaId": "arike-video"
+          "mediaId": "arike-video",
+          "thumbnailId": "arike-ep3-thumbnail"
         },
         {
           "id": "episode-4",
           "title": "Episode 4: Slayyy",
           "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
           "duration": "126s",
-          "mediaId": "arike-ep4"
+          "mediaId": "arike-ep4",
+          "thumbnailId": "arike-ep4-thumbnail"
         }
       ]
     },
@@ -140,6 +147,7 @@ export const catalog: Catalog = {
     },
     {
       id: "our-kind-of-days",
+      profileOnly: "rejoice",
       title: "Our Kind of Days",
       subtitle: "No script. Just us.",
       category: "film",
@@ -180,26 +188,55 @@ export const catalog: Catalog = {
       ],
     },
     {
-      id: "golden-hour",
-      title: "Golden Hour",
-      subtitle: "A life, in beautiful little frames.",
+      id: "love-on-lens",
+      title: "Love on Lens",
+      subtitle: "",
+      description: "My favorite shots of my favorite muse.",
       category: "gallery",
-      year: "Collected moments",
-      duration: "Photo stories",
-      artwork: "/art/golden.jpg",
+      year: "2024-2026",
+      duration: "86s",
+      artwork: "/api/index?action=media&id=lol-cover",
+      videoId: "lol-video",
       color: "#b57c36",
-      tags: ["Sunsets", "Photo album", "Soft moments"],
-      description:
-        "For the moments you wanted to hold onto a little longer. Replace these placeholders with photos from her world.",
+      tags: ["Shots", "Photo album", "Soft moments"],
       gallery: [],
     },
   ],
 };
 
+function visibleTo(title: CatalogTitle, profile: ProfileId) {
+  return !title.profileOnly || title.profileOnly === profile;
+}
+
+export function titlesForProfile(profile: ProfileId): Title[] {
+  return catalog.titles.filter(title => visibleTo(title, profile))
+    .map(({ profileOnly: _, ...title }) => title);
+}
+
+export function mediaVisibleToProfile(id: string, profile: ProfileId) {
+  const owners = catalog.titles.filter(title => {
+    const artwork = new URL(title.artwork, "http://localhost");
+    return (artwork.pathname === "/api/index" && artwork.searchParams.get("action") === "media" && artwork.searchParams.get("id") === id) ||
+      title.videoId === id || title.subtitles?.some(track => track.mediaId === id) ||
+      title.gallery?.some(photo => photo.mediaId === id) ||
+      title.episodes?.some(episode => episode.mediaId === id || episode.thumbnailId === id ||
+        episode.subtitles?.some(track => track.mediaId === id));
+  });
+  return !owners.length || owners.some(title => visibleTo(title, profile));
+}
+
 // Personal files NEVER go in public/ or src/. Add opaque IDs here, then use those
 // IDs in artwork (/api/index?action=media&id=...), videoId, episodes or gallery.
 export const media: Record<string, { pathname: string; contentType: string }> =
   {
+    "arlix-intro": {
+      pathname: "intro-audio/arlix-intro.m4a",
+      contentType: "audio/mp4",
+    },
+    "arlix-watch-intro": {
+      pathname: "intro-audio/arlix-intro.mp4",
+      contentType: "video/mp4",
+    },
     "becoming-rejoice-cover": {
       pathname: "becoming-rejoice/cover.jpg",
       contentType: "image/jpeg",
@@ -220,6 +257,22 @@ export const media: Record<string, { pathname: string; contentType: string }> =
       pathname: "arike-omo-adewale/ep4.mp4",
       contentType: "video/mp4",
     },
+    "arike-ep1-thumbnail": {
+      pathname: "arike-omo-adewale/thumbnails/episode-1.webp",
+      contentType: "image/webp",
+    },
+    "arike-ep2-thumbnail": {
+      pathname: "arike-omo-adewale/thumbnails/episode-2.webp",
+      contentType: "image/webp",
+    },
+    "arike-ep3-thumbnail": {
+      pathname: "arike-omo-adewale/thumbnails/episode-3.webp",
+      contentType: "image/webp",
+    },
+    "arike-ep4-thumbnail": {
+      pathname: "arike-omo-adewale/thumbnails/episode-4.webp",
+      contentType: "image/webp",
+    },
     "arike-cover": {  
         pathname: "arike-omo-adewale/cover.jpg",
         contentType: "image/jpeg",
@@ -232,6 +285,15 @@ export const media: Record<string, { pathname: string; contentType: string }> =
         pathname: "season-20/video.mp4",
         contentType: "video/mp4",
       },
+
+    "lol-video": {
+      pathname: "love-on-lens/video.mp4",
+      contentType: "video/mp4",
+    },
+    "lol-cover": {
+      pathname: "love-on-lens/cover.jpg",
+      contentType: "image/jpeg",
+    },
     };
     // 'birthday-film': { pathname: 'rejoice/birthday-film.mp4', contentType: 'video/mp4' },
     // 'childhood-01': { pathname: 'rejoice/childhood-01.jpg', contentType: 'image/jpeg' },

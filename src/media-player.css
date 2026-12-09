@@ -40,19 +40,26 @@
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(180deg, #0009, #0002 26%, #0001 60%, #000c);
-  transition: opacity 0.22s;
+  transition: opacity 0.11s;
 }
 .screening-controls {
   position: absolute;
   inset: 0;
   z-index: 2;
-  transition: opacity 0.22s;
+  transition: opacity 0.11s;
 }
 .screening-player.is-hidden .screening-controls,
 .screening-player.is-hidden .screening-shade,
 .screening-player.is-locked .screening-controls {
   opacity: 0;
   pointer-events: none;
+}
+.screening-player[data-intro] .screening-bottom,
+.screening-player[data-intro] .screening-jump {
+  display: none;
+}
+.screening-player[data-intro] .screening-center {
+  justify-content: center;
 }
 .screening-top {
   position: absolute;

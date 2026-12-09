@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { episodePath, episodeProgressKey, getResumeTarget, nextEpisodeFor, resolvePlayback } from '../src/playback.ts';
+import { episodePath, episodeProgressKey, getResumeTarget, nextEpisodeFor, resolvePlayback, upNextSeconds } from '../src/playback.ts';
 import { catalog, media } from '../server/content.ts';
 import type { Title } from '../src/types.ts';
 
@@ -21,6 +21,14 @@ test('Next Episode follows the playlist and stops after the finale', () => {
   for (let index = 1; index < 5; index++) assert.equal(nextEpisodeFor(series, `episode-${index}`)?.id, `episode-${index + 1}`);
   assert.equal(nextEpisodeFor(series, 'episode-5'), undefined);
   assert.equal(nextEpisodeFor(series, 'missing'), undefined);
+});
+test('Up Next uses the final five seconds of playback and follows the player speed', () => {
+  assert.equal(upNextSeconds(24.9, 30, 1), null);
+  assert.equal(upNextSeconds(25, 30, 1), 5);
+  assert.equal(upNextSeconds(29.4, 30, 1), 1);
+  assert.equal(upNextSeconds(30, 30, 1), null);
+  assert.equal(upNextSeconds(20, 30, 2), 5);
+  assert.equal(upNextSeconds(0, Infinity, 1), null);
 });
 test('Continue Watching uses the most recently viewed episode, independently of the shared media URL', () => {
   const target = getResumeTarget(series, {
@@ -52,7 +60,11 @@ test('the edited Arike series has unique episode IDs and protected media referen
     if (!episode.mediaId) continue; // Upcoming episodes can still use placeholders.
     assert(Object.hasOwn(media, episode.mediaId), `Missing protected media: ${episode.mediaId}`);
     assert.match(media[episode.mediaId].contentType, /^video\//);
+    assert(episode.thumbnailId && Object.hasOwn(media, episode.thumbnailId), `Missing protected thumbnail for ${episode.id}`);
+    assert.match(media[episode.thumbnailId].contentType, /^image\//);
   }
+  const thumbnails = arike.episodes.flatMap(episode => episode.thumbnailId ? [episode.thumbnailId] : []);
+  assert.equal(new Set(thumbnails).size, thumbnails.length);
   assert(arike.artwork.startsWith('/api/index?action=media&'));
   const coverId = new URL(arike.artwork, 'http://arlix.test').searchParams.get('id');
   assert(coverId && Object.hasOwn(media, coverId));

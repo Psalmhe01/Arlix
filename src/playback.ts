@@ -13,6 +13,11 @@ export function nextEpisodeFor(title: Title, episodeId?: string) {
   const next = title.episodes?.[index + 1];
   return next?.mediaId ? next : undefined;
 }
+
+export function upNextSeconds(position: number, duration: number, rate: number) {
+  const seconds = (duration - position) / rate;
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= 5 ? Math.ceil(seconds) : null;
+}
 export function resolvePlayback(title: Title, episodeId?: string | null) {
   let episode: Episode | undefined;
   if (episodeId) {

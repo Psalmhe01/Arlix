@@ -221,6 +221,10 @@
     opacity: 1;
   }
 }
+.brand-intro[data-waiting] :is(.brand-intro__halo, .brand-intro__camera, .brand-intro__ribbon, .brand-intro__fiber, .brand-intro__shutter) {
+  animation-play-state: paused;
+}
+
 .brand-intro[data-reduced] .brand-intro__camera {
   animation: none;
   transform: none;

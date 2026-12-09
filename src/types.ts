@@ -1,6 +1,9 @@
 export type Category = 'film' | 'series' | 'gallery' | 'letter' | 'premiere';
 export interface SubtitleTrack { mediaId: string; language: string; label: string }
-export interface Episode { id: string; title: string; description: string; duration: string; mediaId?: string; subtitles?: SubtitleTrack[] }
+export interface Episode {
+  id: string; title: string; description: string; duration: string;
+  mediaId?: string; thumbnailId?: string; subtitles?: SubtitleTrack[];
+}
 export interface Title {
   id: string; title: string; subtitle: string; category: Category; year: string; duration: string;
   description: string; tags: string[]; artwork: string; color: string; label?: string;
