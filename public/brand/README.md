@@ -6,10 +6,7 @@ The primary symbol is an original folded A made from three editable vector shape
 - arlix-symbol.svg: primary two-tone symbol, 240 x 348 viewBox, transparent.
 - arlix-symbol-compact.svg: two-tone version without small shadow details, for small sizes.
 - arlix-wordmark.svg: outlined ARLIX lettering, 387 x 132 viewBox, transparent.
-- arlix-symbol.png: transparent digital export, 1024 px wide.
-- arlix-wordmark.png: transparent digital export, 2400 px wide.
-- arlix-icon-512.png and favicon.svg: square app/browser artwork on a black ground.
-- arlix-brand-board.png/.svg: visual identity overview.
+- `../favicon.svg`: square browser icon on a black ground.
 
 ## ARLIX usage
 Use the symbol for the intro, favicon, and original-content badges; use the full wordmark for headers and footers. Keep the artwork proportional. Prefer a black background. Leave at least one stem width of clear space (60 units for the symbol, 22 units for the wordmark) where the layout allows. At tiny sizes, use the compact symbol. Website badges can use the tighter spacing already established by the app.

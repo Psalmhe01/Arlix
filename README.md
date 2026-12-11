@@ -100,12 +100,8 @@ Public placeholder artwork from Unsplash, identified by original image URLs:
 | File | Original |
 | --- | --- |
 | sparklers.jpg | https://images.unsplash.com/photo-1467810563316-b5476525c0f9 |
-| sunset.jpg | https://images.unsplash.com/photo-1470252649378-9c29740c9fa8 |
-| flowers.jpg | https://images.unsplash.com/photo-1490750967868-88aa4486c946 |
 | letters.jpg | https://images.unsplash.com/photo-1519682337058-a94d519337bc |
-| friends.jpg | https://images.unsplash.com/photo-1511988617509-a57c8a288659 |
 | roses.jpg | https://images.unsplash.com/photo-1457089328109-e5d9bd499191 |
-| golden.jpg | https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05 |
 
 
 ## Media player controls
@@ -136,26 +132,22 @@ The logo is outlined SVG artwork in public/brand/. The full wordmark appears in 
 The logo artwork uses #E50914 and #B20710 on a black ground. Preserve SVG proportions when resizing. Logo sizing and badge rules are grouped at the end of src/styles.css. The cinematic intro animates the same folded A geometry in src/BrandIntro.tsx.
 
 
-## Arike series preview
+## ÀRÍKẸ́ episodes
 
-ÀRÍKẸ́ is category 'series', with five separately identified episodes in server/content.ts. All five currently reference arike-video, so the same private intro plays without duplicating the media file. The cover still references arike-cover.
+ÀRÍKẸ́ has four episodes, each with its own video and thumbnail in `private-media/arike-omo-adewale/`. The series cover, episode media, and progress IDs are mapped in `server/content.ts`.
 
-Open the ÀRÍKẸ́ detail page and choose Play Episode 1 or any item in the Episodes tab. The player has an Episodes picker and a Next Episode button on Episodes 1-4. At the end, a five-second Up next card offers Play now or Stay here; the last episode shows a season-complete card. Volume, mute, speed, and brightness carry between episodes in the current tab.
-
-Each episode uses its own progress key (for example arike:episode-2), even though the video is shared. Continue Watching and the detail page choose the most recently watched episode. Finishing an episode offers the next one, and finishing Episode 5 removes the series from Continue Watching.
-
-To replace an intro with a finished episode later, put the new video in private-media/arike-omo-adewale/, add an allowlisted ID/path to the media map, and change that episode's mediaId. Keep episode IDs unique and stable to preserve saved progress. Run the media upload for deployment.
+Open the series detail page to play an episode. Up Next appears in the final five seconds when another episode is available. Continue Watching uses the most recently watched episode. Keep episode IDs stable when replacing videos to preserve saved progress.
 
 
 ## Private subtitles and local transcription
 
-Season 20's Pilot uses the private video at private-media/season-20/video.mp4. Its generated English subtitle track is private-media/season-20/video.en.vtt. The matching video.en.srt is the editable review source, and video.en.transcript.json preserves the model's original word timings and confidence values for review. The video.en.review.txt file lists phrases to check against the audio and records contextual corrections. The first small-model draft is preserved in subtitle-drafts/. These files stay under the ignored private-media directory. Automatic captions are drafts: review names, unclear speech, and any speech mixed with music.
+Season 20's Pilot, Home, and There’s Love Abroad have approved `video.en.vtt` tracks and matching editable `video.en.srt` sources in the `intro`, `home`, and `abroad` folders under `private-media/season-20/`.
 
-After restarting npm run dev, open Season 20, play Pilot, then choose Audio & Subtitles > English. Choose Off to hide captions. The selection is remembered in the current browser tab. Seeking and playback speed use the browser's native synchronized text track. A subtitle-load failure is reported separately without stopping the video.
+Captions are on by default when an approved track is available. Viewers can change their selection in Audio & Subtitles. The browser synchronizes captions with seeking and playback speed.
 
 The episode's subtitles array in server/content.ts links its approved WebVTT track to an ID in the media map. Each entry has mediaId, language (for example en), and label (for example English). Subtitle requests use the same server authentication and private R2 streaming as the videos. Never put personal subtitles in public/ or src/.
 
-For new transcription work, generate an SRT draft first, ask the user to review and correct it, and wait for their explicit confirmation before creating or replacing the VTT. The transcription helper now creates only SRT and transcript JSON files. After approval, convert the corrected SRT with npm run subtitles -- private-media/season-20/video.en.srt --reviewed --overwrite. Omit --overwrite when creating a new VTT. The converter preserves the approved text, line breaks, and timings. Existing VTT edits are preserved during subtitle styling changes. Keep timestamps in the form 00:00:01.000 --> 00:00:03.000, with a blank line between cues. Restart the server after changing subtitle metadata in content.ts; refresh/reopen the player after changing only the VTT text.
+For new transcription work, generate an SRT draft and wait for explicit review approval before creating or replacing the VTT. For example, convert a corrected Pilot track with `npm run subtitles -- private-media/season-20/intro/video.en.srt --reviewed --overwrite`. Omit `--overwrite` when creating a new VTT. The converter preserves the approved text, line breaks, and timings.
 
 For deployment, the upload command includes all mapped VTT tracks alongside the videos. Python and Whisper are used locally when authoring captions.
 
@@ -169,7 +161,7 @@ python -m venv work/transcription
 Then generate captions, choosing a new output basename to preserve existing edits:
 
 ```powershell
-.\work\transcription\Scripts\python.exe scripts/transcribe.py private-media/season-20/video.mp4 --output private-media/season-20/video.new.en --model small --model-cache work/transcription-models
+.\work\transcription\Scripts\python.exe scripts/transcribe.py private-media/season-20/intro/video.mp4 --output private-media/season-20/intro/video.new.en --model small --model-cache work/transcription-models
 ```
 
 The first run downloads the public model. The video/audio stays local; inference uses the CPU, and no API key or transcription service is required. HTTPS certificate verification stays enabled using the existing system trust store. Add --language en to force English when needed. Existing outputs are protected unless you explicitly pass --overwrite. Review the generated language before setting the track's language and label in content.ts.
@@ -178,11 +170,8 @@ The first run downloads the public model. The video/audio stays local; inference
 The authoring runtime and model cache used for this PC are already installed in the Codex workspace, under work/subtitles/. To reuse the verified turbo model without another download, run from the ARLIX folder (choose a new output basename):
 
 ```powershell
-& "C:/Users/omoso/Documents/Codex/2026-11-16/referenced-chatgpt-conversation-this-is-an/work/subtitles/.venv/Scripts/python.exe" scripts/transcribe.py private-media/season-20/video.mp4 --output private-media/season-20/video.new.en --model turbo --language en --offline --model-cache "C:/Users/omoso/Documents/Codex/2026-11-16/referenced-chatgpt-conversation-this-is-an/work/subtitles/models"
+& "C:/Users/omoso/Documents/Codex/2026-11-16/referenced-chatgpt-conversation-this-is-an/work/subtitles/.venv/Scripts/python.exe" scripts/transcribe.py private-media/season-20/intro/video.mp4 --output private-media/season-20/intro/video.new.en --model turbo --language en --offline --model-cache "C:/Users/omoso/Documents/Codex/2026-11-16/referenced-chatgpt-conversation-this-is-an/work/subtitles/models"
 ```
-
-Caption timing, SRT/VTT parsing, authenticated delivery, content type, HEAD requests, byte ranges, and unauthorized access were checked on the generated Pilot captions. Browser display still needs a visual review; automatic recognition and the contextual wording corrections are not a human-verified transcript.
-
 
 Subtitle appearance follows the supplied reference: bold white Arial/Helvetica text with a thin black edge and soft shadow, centered above the existing controls, with a transparent background. Styling is scoped to .screening-video::cue; the ARLIX player layout and controls are unchanged.
 
@@ -218,6 +207,6 @@ To change Rejoice’s PIN, stop the local server and run:
 npm run pin
 ```
 
-Enter exactly four digits, then replace ARLIX_REJOICE_PIN_HASH and ARLIX_SESSION_SECRET in .env.local with the two generated lines. Restart npm run dev. Update both server environment variables and redeploy when using Vercel. npm run password remains an alias for this PIN helper. The old .env.preview-code reminder and ARLIX_ACCESS_CODE_HASH are no longer used.
+Enter exactly four digits, then replace `ARLIX_REJOICE_PIN_HASH` and `ARLIX_SESSION_SECRET` in `.env.local` with the two generated lines. Restart `npm run dev`. To change the hosted PIN, update both server environment variables in Vercel and redeploy. `npm run password` is an alias for this PIN helper.
 
 New settings and the session format require restarting an already running dev server after this change. The existing content, personal media files, corrected subtitles, cinematic intro, and per-profile lists/progress are preserved.
