@@ -1,17 +1,17 @@
 @import "tailwindcss";
+@import "./geist.css";
 
 @theme {
   --color-arlix-red: #e50914;
   --color-arlix-black: #0d0d0d;
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: "Geist", "Inter", Arial, Helvetica, sans-serif;
 }
 :root {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
   color: #f5f5f1;
   background: #0d0d0d;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
   color-scheme: dark;
   font-size: 15px;
 }
@@ -89,7 +89,7 @@ a svg {
 }
 .wordmark {
   display: inline-block;
-  font-family: Impact, "Arial Narrow", Arial, sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   font-stretch: condensed;
   font-size: 37px;
   letter-spacing: 0.035em;
@@ -380,7 +380,18 @@ a svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  overflow: hidden;
+  border-radius: 0;
+}
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar[data-profile="rejoice"] img {
+  transform: scale(1.29);
+  transform-origin: 50% 4%;
 }
 .avatar-large {
   height: 160px;
@@ -388,9 +399,10 @@ a svg {
   box-shadow: inset 0 0 70px #0004;
   border: 2px solid transparent;
   transition: border 0.2s;
-  overflow: hidden;
+  font-size: clamp(42px, 7vw, 76px);
 }
-.profile-option:hover .avatar-large {
+.profile-option:hover .avatar-large,
+.profile-option:focus-visible .avatar-large {
   border-color: white;
 }
 .profile-option strong {
@@ -407,19 +419,6 @@ a svg {
   color: #606060;
   margin-top: 6px;
 }
-.avatar-monogram {
-  font-family: Georgia, serif;
-  font-size: 110px;
-  position: relative;
-  line-height: 1;
-}
-.avatar-monogram > span {
-  font-size: 31px;
-  position: absolute;
-  right: -18px;
-  top: 4px;
-  color: #e49b9a;
-}
 .profile-footnote {
   font-size: 10px;
   display: inline-flex;
@@ -430,8 +429,7 @@ a svg {
 .avatar-small {
   width: 30px;
   height: 30px;
-  font-family: Georgia, serif;
-  font-size: 22px;
+  font-size: 17px;
 }
 .intro-screen {
   position: fixed;
@@ -644,7 +642,7 @@ a svg {
   color: #c5c5c5;
 }
 .original > span {
-  font-family: Impact, "Arial Narrow", sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   color: #e50914;
   font-size: 24px;
   letter-spacing: -0.08em;
@@ -658,7 +656,7 @@ a svg {
   margin-bottom: 5px;
 }
 .hero h1 {
-  font-family: Impact, "Arial Narrow", Arial, sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   font-size: 103px;
   letter-spacing: 0.025em;
   line-height: 0.99;
@@ -666,7 +664,7 @@ a svg {
   text-shadow: 0 4px 35px #0005;
 }
 .hero h1 > span {
-  font-family: Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 22px;
   display: block;
   letter-spacing: 0.48em;
@@ -719,7 +717,7 @@ a svg {
   position: absolute;
   right: 10%;
   top: 92px;
-  font-family: Impact, "Arial Narrow", Arial, sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   font-size: clamp(250px, 33vw, 480px);
   color: #ffffffd9;
   line-height: 1;
@@ -744,7 +742,7 @@ a svg {
   bottom: -7px;
   left: 14px;
   right: 0;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 9px;
   letter-spacing: 0.6em;
   text-align: center;
@@ -908,7 +906,7 @@ a svg {
   z-index: 2;
 }
 .poster-a {
-  font-family: Impact, Arial, sans-serif;
+  font-family: Impact, var(--font-sans);
   font-size: 20px;
   color: #e50914;
   line-height: 1;
@@ -933,7 +931,7 @@ a svg {
 }
 .poster-title small {
   display: block;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-sans);
   text-transform: uppercase;
   font-size: 5px;
   letter-spacing: 0.19em;
@@ -955,7 +953,7 @@ a svg {
   font-size: 35px;
 }
 .poster-bold {
-  font-family: Impact, "Arial Narrow", Arial, sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   text-transform: uppercase;
   letter-spacing: 0.01em;
   font-size: 35px;
@@ -969,7 +967,7 @@ a svg {
   font-style: italic;
 }
 .poster-reasons b {
-  font-family: Impact, Arial, sans-serif;
+  font-family: Impact, var(--font-sans);
   font-style: normal;
   font-size: 100px;
   font-weight: 400;
@@ -1165,7 +1163,7 @@ a svg {
   border-color: #733;
 }
 .banner-mark {
-  font-family: Impact, "Arial Narrow", Arial, sans-serif;
+  font-family: Impact, "Arial Narrow", var(--font-sans);
   font-size: 88px;
   color: #e50914;
   line-height: 1;
@@ -1703,7 +1701,7 @@ a svg {
   color: #7c6554;
 }
 .letter-paper > small {
-  font-family: Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 8px;
   color: #a09587;
   margin-top: 28px;
@@ -1755,7 +1753,7 @@ a svg {
   font-size: 8px;
 }
 .premiere-twenty {
-  font-family: Impact, Arial, sans-serif;
+  font-family: Impact, var(--font-sans);
   font-size: 170px;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -2571,13 +2569,6 @@ a svg {
   .avatar-large {
     width: 130px;
     height: 130px;
-  }
-  .avatar-monogram {
-    font-size: 90px;
-  }
-  .avatar-monogram > span {
-    font-size: 24px;
-    right: -14px;
   }
   .profile-option strong {
     font-size: 16px;

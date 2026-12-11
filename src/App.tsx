@@ -41,6 +41,8 @@ import {
 } from "lucide-react";
 import type { Catalog, Profile, Title, WatchProgress } from "./types";
 import MediaPlayer from "./MediaPlayer";
+import MemoryReel from "./MemoryReel";
+import DearRejoiceCards from "./DearRejoiceCards";
 import BrandIntro from "./BrandIntro";
 import ProfilePin from "./ProfilePin";
 import { startIntroAudio, type IntroAudio } from "./introAudio";
@@ -80,6 +82,7 @@ type Library = {
   list: string[];
   progress: Record<string, WatchProgress>;
   read: string[];
+  reelLikes: string[];
 };
 function resumeFor(title: Title, library: Library) {
   return getResumeTarget(title, library.progress);
@@ -89,6 +92,7 @@ interface AppContextValue {
   profile: string;
   library: Library;
   toggleList: (id: string) => void;
+  toggleReelLike: (id: string) => void;
   markRead: (id: string) => void;
   saveProgress: (id: string, progress: WatchProgress) => void;
   switchProfile: () => void;
@@ -97,7 +101,7 @@ interface AppContextValue {
 }
 const AppContext = createContext<AppContextValue>(null!);
 const useArlix = () => useContext(AppContext);
-const initialLibrary: Library = { list: [], progress: {}, read: [] };
+const initialLibrary: Library = { list: [], progress: {}, read: [], reelLikes: [] };
 
 export default function App() {
   const [auth, setAuth] = useState<boolean | null>(null);
@@ -146,7 +150,7 @@ export default function App() {
   }, [auth, profile, catalog]);
   useEffect(() => {
     const saved = stored<Library>(`arlix:library:${profile}`, initialLibrary);
-    setLibrary({ ...initialLibrary, ...saved });
+    setLibrary({ ...initialLibrary, ...saved, reelLikes: Array.isArray(saved.reelLikes) ? saved.reelLikes : [] });
   }, [profile]);
   function updateLibrary(fn: (current: Library) => Library) {
     setLibrary(current => {
@@ -223,6 +227,13 @@ export default function App() {
       }));
       toast(exists ? "Removed from My List" : "Added to My List");
     },
+    toggleReelLike: (id) =>
+      updateLibrary((current) => ({
+        ...current,
+        reelLikes: current.reelLikes.includes(id)
+          ? current.reelLikes.filter(item => item !== id)
+          : [...current.reelLikes, id],
+      })),
     markRead: (id) =>
       updateLibrary((v) => ({ ...v, read: [...new Set([...v.read, id])] })),
     saveProgress: (id, progress) =>
@@ -282,6 +293,19 @@ function Loading() {
     </div>
   );
 }
+function ProfileAvatar({ profile, size }: { profile: Profile; size: "large" | "small" }) {
+  const portrait = profile.id === "rejoice" ? "/profiles/judy-hopps.jpg"
+    : profile.id === "guests" ? "/profiles/nick-wilde.jpg"
+    : undefined;
+  const [failedPortrait, setFailedPortrait] = useState<string>();
+  return (
+    <span className={"avatar avatar-" + size} data-profile={profile.id} style={{ backgroundColor: profile.color }} aria-hidden="true">
+      {portrait && portrait !== failedPortrait
+        ? <img src={portrait} alt="" onError={() => setFailedPortrait(portrait)} />
+        : profile.name.slice(0, 1)}
+    </span>
+  );
+}
 function Profiles({ profiles, select, pending, error }: { profiles: Profile[]; select: (id: string) => void; pending: boolean; error: string }) {
   return (
     <main className="profiles-screen">
@@ -298,7 +322,7 @@ function Profiles({ profiles, select, pending, error }: { profiles: Profile[]; s
         <h1>Who’s celebrating?</h1>
         <p>Every good story has its people.</p>
         <div className="profiles">
-          {profiles.map((p, i) => (
+          {profiles.map((p) => (
             <motion.button
               key={p.id}
               className="profile-option"
@@ -307,18 +331,7 @@ function Profiles({ profiles, select, pending, error }: { profiles: Profile[]; s
               whileHover={{ y: -6 }}
               onClick={() => select(p.id)}
             >
-              <div
-                className="avatar avatar-large"
-                style={{ background: p.color }}
-              >
-                {i === 0 ? (
-                  <span className="avatar-monogram">
-                    R<span>✦</span>
-                  </span>
-                ) : (
-                  <Heart size={56} strokeWidth={1.2} />
-                )}
-              </div>
+              <ProfileAvatar profile={p} size="large" />
               <strong>{p.name}{p.pinProtected && <LockKeyhole size={14} aria-hidden="true" />}</strong>
               <span>{p.caption}</span>
             </motion.button>
@@ -411,12 +424,7 @@ function SiteShell() {
               aria-expanded={menu}
               onClick={() => setMenu(!menu)}
             >
-              <span
-                className="avatar avatar-small"
-                style={{ background: currentProfile.color }}
-              >
-                {profile === "rejoice" ? "R" : <Heart size={17} />}
-              </span>
+              <ProfileAvatar profile={currentProfile} size="small" />
               <ChevronDown size={13} />
             </button>
             {menu && (
@@ -955,7 +963,7 @@ function Detail() {
   const watchLink = t.category === "series" && playableEpisode
     ? resume?.path ?? episodePath(t.id, playableEpisode.id)
     : `/watch/${t.id}`;
-  const action = t.category === "series"
+  const action = t.reel?.length ? "Open reel" : t.category === "series"
     ? playableEpisode ? `${resume?.progress ? "Continue" : "Play"} ${playableEpisode.title}` : "Explore the episodes"
     : t.category === "letter" ? "Open the letter"
     : t.category === "premiere" ? "Visit the premiere"
@@ -998,7 +1006,7 @@ function Detail() {
                 <Sparkles size={19} />
                 {action}
               </Link>
-            ) : t.videoId || (t.category === "series" && playableEpisode?.mediaId) ? (
+            ) : t.reel?.length || t.videoId || (t.category === "series" && playableEpisode?.mediaId) ? (
               <Link to={watchLink} className="btn btn-white">
                 <Play size={19} />
                 {action}
@@ -1221,10 +1229,12 @@ function Gallery({ title }: { title: Title }) {
 function Modal({
   close,
   label,
+  cover,
   children,
 }: {
   close: () => void;
   label: string;
+  cover?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1237,7 +1247,7 @@ function Modal({
       if (e.key === "Escape") close();
       if (e.key === "Tab") {
         const focusable = ref.current?.querySelectorAll<HTMLElement>(
-          'button, a, input, [tabindex="0"]',
+          'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]',
         );
         if (!focusable?.length) return;
         const first = focusable[0];
@@ -1268,20 +1278,21 @@ function Modal({
   }, [close]);
   return (
     <div
-      className="modal-backdrop"
+      className={cover ? "modal-backdrop modal-backdrop--letter-deck" : "modal-backdrop"}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
+      {cover && <img className="letter-deck-cover" src={cover} alt="" aria-hidden="true" />}
       <motion.div
         ref={ref}
-        className="modal"
+        className={cover ? "modal modal--letter-deck" : "modal"}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={cover ? { opacity: 0 } : { opacity: 0, y: 20 }}
+        animate={cover ? { opacity: 1 } : { opacity: 1, y: 0 }}
       >
         <button
           className="modal-close icon-button"
@@ -1299,6 +1310,17 @@ function Letter({ title, close }: { title: Title; close: () => void }) {
   const { markRead, library } = useArlix();
   const [page, setPage] = useState(0);
   const paragraphs = title.letter ?? [];
+  if (title.id === "dear-rejoice") {
+    return (
+      <Modal close={close} label={title.title} cover={title.artwork}>
+        <DearRejoiceCards
+          paragraphs={paragraphs}
+          read={library.read.includes(title.id)}
+          onFinish={() => { markRead(title.id); close(); }}
+        />
+      </Modal>
+    );
+  }
   return (
     <Modal close={close} label={`Letter: ${title.title}`}>
       <article className="letter-paper">
@@ -1347,7 +1369,7 @@ function Letter({ title, close }: { title: Title; close: () => void }) {
             </button>
           )}
         </div>
-        <small>Editable sample letter · replace with your own words</small>
+        {title.id !== "twenty-reasons" && <small>Editable sample letter · replace with your own words</small>}
       </article>
     </Modal>
   );
@@ -1423,12 +1445,23 @@ function Premiere() {
 }
 function Watch() {
   const { id } = useParams();
-  const { catalog, saveProgress, library } = useArlix();
+  const { catalog, saveProgress, library, toggleReelLike } = useArlix();
   const location = useLocation();
   const navigate = useNavigate();
   const title = catalog.titles.find(item => item.id === id);
   const episodeId = new URLSearchParams(location.search).get("episode");
   if (!title) return <Empty title="This film isn’t here yet." text="Let’s find you another story." />;
+  if (title.reel?.length) {
+    return <MemoryReel
+      key={title.id}
+      title={title.title}
+      entries={title.reel}
+      backTo={"/title/" + title.id}
+      mediaUrl={mediaUrl}
+      likes={library.reelLikes}
+      toggleLike={toggleReelLike}
+    />;
+  }
   const playback = resolvePlayback(title, episodeId);
   if (playback.invalidEpisode) return <Empty title="This episode isn’t here." text="Choose another episode from the collection." />;
   if (!episodeId && playback.episode) {

@@ -81,25 +81,42 @@ test('open guest entry and server-checked profile PIN sessions', async t => {
       assert(JSON.parse(text).titles.some((title: { id: string }) => title.id === 'season-20'));
       assert(!text.includes(process.env.ARLIX_SESSION_SECRET!)); assert(!text.includes('scrypt$'));
     });
-    await t.test('only Rejoice receives Our Kind of Days and its attached media', async () => {
+    await t.test('only Rejoice receives the private letters, reel, and reel media', async () => {
       const guestHeaders = { Cookie: guestCookie };
       const guest = await (await request('catalog', { headers: guestHeaders })).json();
       const own = await (await request('catalog', { headers })).json();
+      for (const id of ['dear-rejoice', 'twenty-reasons']) {
+        assert(!guest.titles.some((title: { id: string }) => title.id === id));
+        const letter = own.titles.find((title: { id: string }) => title.id === id);
+        assert(letter?.letter?.length > 0);
+        assert.deepEqual(letter.letter, catalog.titles.find(title => title.id === id)?.letter);
+      }
       assert(!guest.titles.some((title: { id: string }) => title.id === 'our-kind-of-days'));
-      assert(own.titles.some((title: { id: string }) => title.id === 'our-kind-of-days'));
+      const visibleReel = own.titles.find((title: { id: string }) => title.id === 'our-kind-of-days');
+      assert(visibleReel);
       assert(guest.titles.some((title: { id: string }) => title.id === 'arike'));
 
       const privateTitle = catalog.titles.find(title => title.id === 'our-kind-of-days')!;
-      const reel = privateTitle.episodes![0];
+      const reel = privateTitle.reel!;
+      assert(reel.some(item => item.kind === 'video') && reel.some(item => item.kind === 'photo'));
+      assert.deepEqual(visibleReel.reel, reel);
+      const coverId = new URL(privateTitle.artwork, origin).searchParams.get('id');
+      const existingIds = reel.flatMap(item => item.kind === 'video' ? [item.mediaId, item.posterId] : [item.mediaId]);
+      assert(coverId);
+      for (const mediaId of [...existingIds, coverId]) {
+        assert(media[mediaId]);
+        assert.equal((await request('media&id=' + mediaId, { method: 'HEAD', headers: guestHeaders })).status, 404);
+      }
       const id = 'test-private-reel';
       const thumbnailId = 'test-private-reel-thumbnail';
+      const photoId = 'test-private-reel-photo';
       const pathname = '__arlix_test_private_reel.mp4';
       await mkdir('private-media', { recursive: true });
       await writeFile(`private-media/${pathname}`, '0123456789');
       media[id] = { pathname, contentType: 'video/mp4' };
       media[thumbnailId] = { pathname, contentType: 'image/webp' };
-      reel.mediaId = id;
-      reel.thumbnailId = thumbnailId;
+      media[photoId] = { pathname, contentType: 'image/jpeg' };
+      privateTitle.reel = [...reel, { kind: 'video', mediaId: id, posterId: thumbnailId }, { kind: 'photo', mediaId: photoId, alt: 'A photo' }];
       try {
         assert.equal((await request(`media&id=${id}`, { headers: { ...guestHeaders, Range: 'bytes=0-1' } })).status, 404);
         assert.equal((await request(`media&id=${id}`, { method: 'HEAD', headers: guestHeaders })).status, 404);
@@ -110,11 +127,15 @@ test('open guest entry and server-checked profile PIN sessions', async t => {
         const ownThumbnail = await request(`media&id=${thumbnailId}`, { method: 'HEAD', headers });
         assert.equal(ownThumbnail.status, 200);
         assert.equal(ownThumbnail.headers.get('content-type'), 'image/webp');
+        assert.equal((await request('media&id=' + photoId, { headers: guestHeaders })).status, 404);
+        const ownPhoto = await request('media&id=' + photoId, { method: 'HEAD', headers });
+        assert.equal(ownPhoto.status, 200);
+        assert.equal(ownPhoto.headers.get('content-type'), 'image/jpeg');
       } finally {
-        delete reel.mediaId;
-        delete reel.thumbnailId;
+        privateTitle.reel = reel;
         delete media[id];
         delete media[thumbnailId];
+        delete media[photoId];
         await rm(`private-media/${pathname}`);
       }
     });

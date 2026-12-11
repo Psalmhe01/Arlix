@@ -1,2 +1,2 @@
-import { handler } from '../server/api.ts';
+import { handler } from '../server/api.js';
 export default handler;

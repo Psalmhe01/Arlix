@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { configurationReady, pinConfigurationReady, createSession, getSession, isProfileId, sameOrigin, sessionCookie, verifyPin } from './auth.ts';
-import { catalog, mediaVisibleToProfile, titlesForProfile } from './content.ts';
-import { allowPinAttempt } from './rate-limit.ts';
-import { serveMedia } from './media.ts';
+import { configurationReady, pinConfigurationReady, createSession, getSession, isProfileId, sameOrigin, sessionCookie, verifyPin } from './auth.js';
+import { catalog, mediaVisibleToProfile, titlesForProfile } from './content.js';
+import { allowPinAttempt } from './rate-limit.js';
+import { serveMedia } from './media.js';
 
 const json = (res: ServerResponse, code: number, body: unknown) => {
   res.writeHead(code, { 'Content-Type': 'application/json' });

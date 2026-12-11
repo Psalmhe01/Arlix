@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { isDeployed } from "./auth.ts";
+import { isDeployed, redisRestCredentials } from "./auth.js";
 import type { IncomingMessage } from "node:http";
 const local = new Map<string, { count: number; reset: number }>();
 let distributed: Ratelimit | undefined;
@@ -16,12 +16,10 @@ export async function allowPinAttempt(req: IncomingMessage) {
   const key = createHmac("sha256", process.env.ARLIX_SESSION_SECRET!)
     .update(address)
     .digest("hex");
-  if (
-    process.env.UPSTASH_REDIS_REST_URL &&
-    process.env.UPSTASH_REDIS_REST_TOKEN
-  ) {
+  const credentials = redisRestCredentials();
+  if (credentials) {
     distributed ??= new Ratelimit({
-      redis: Redis.fromEnv(),
+      redis: new Redis(credentials),
       limiter: Ratelimit.slidingWindow(8, "15 m"),
       prefix: "arlix:profile-pin",
       analytics: false,

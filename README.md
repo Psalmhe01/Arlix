@@ -52,27 +52,28 @@ videoId: 'birthday-film',
 thumbnailId: 'episode-thumbnail',
 ```
 
-Episode thumbnails use the same protected media map as the videos. The series cover appears when a thumbnail is missing or fails to load. Upload thumbnails to matching private Blob paths with the videos when deploying.
+Episode thumbnails use the same protected media map as the videos. The series cover appears when a thumbnail is missing or fails to load.
 
-Every media request, including direct links and video ranges, requires a signed selected-profile session. Her people can browse the shared collection without a PIN. Set `profileOnly: 'rejoice'` on a title to show it exclusively on Rejoice’s profile and protect any media attached only to that title. This is set on Our Kind of Days. File paths come from the server’s allowlist. Personal media stays in private storage. Supported file types include JPG, PNG, WebP, AVIF, MP4, WebM, selected audio formats, and WebVTT subtitles.
+Every media request, including direct links and video ranges, requires a signed selected-profile session. Her people can browse the shared collection without a PIN. Set `profileOnly: 'rejoice'` on a title to show it exclusively on Rejoice’s profile and protect any media attached only to that title. Our Kind of Days, Dear Rejoice, and Twenty Reasons use this setting. Supported file types include JPG, PNG, WebP, AVIF, MP4, WebM, selected audio formats, and WebVTT subtitles.
 
-For deployment, create a **PRIVATE Vercel Blob store** and connect it to the Vercel project. Set its `BLOB_READ_WRITE_TOKEN` locally in `.env.local` to upload:
+For deployment, create a dedicated Cloudflare R2 bucket with its Public Development URL and Custom Domains disabled. In the local `.env.local`, set `ARLIX_R2_ACCOUNT_ID`, `ARLIX_R2_BUCKET`, and the Object Read & Write credential scoped to the bucket as `ARLIX_R2_UPLOAD_ACCESS_KEY_ID` and `ARLIX_R2_UPLOAD_SECRET_ACCESS_KEY`.
 
 ```powershell
-npm run upload -- private-media/rejoice/photo-01.jpg rejoice/photo-01.jpg
+npm run upload -- --dry-run
+npm run upload
 ```
 
-Keep the same server map. Production uses `@vercel/blob` with `access: 'private'` and streams the result through the authenticated API. Never use a public Blob store for personal content. Use short web-optimized videos initially; private proxy streaming has function duration and bandwidth costs. Validate seeking with your real video on the deployed project before sharing. Local range handling is integration-tested; cloud streaming requires your Blob credentials to verify.
+The upload command uses only the files listed in the server media map. Repeating the command skips objects if their length, type, and SHA-256 metadata match. Pass `--replace` after intentionally editing an existing file. Vercel streams objects from R2 through the authenticated API. Video players use byte ranges for loading and seeking.
 
 ## Deploy to Vercel
 
-The foundation is configured, **not deployed**. It needs your Vercel project and secrets.
+Build with `npm run build` and serve `dist`. The supplied `vercel.json` routes the API and SPA together.
 
 1. Use a **private Git repository**, excluding `.env*` and `private-media/`. Import it into Vercel as a Vite project with Node 22 or newer. Build: `npm run build`; output: `dist`. `vercel.json` keeps the API and SPA routes together.
-2. Run `npm run pin`, type Rejoice’s four-digit PIN in the local terminal, and press Enter. The script outputs `ARLIX_REJOICE_PIN_HASH` and a fresh `ARLIX_SESSION_SECRET`. Add both to the Vercel server environment variables. Do not prefix them with `VITE_`. The PIN is checked on the server and is not included in the frontend. There is no site-wide access code.
-3. Add an Upstash Redis integration from Vercel Marketplace. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Rejoice’s PIN check stays unavailable until this shared rate limiter is configured; Her people remains open. Missing signing secrets fail closed for all profile sessions. Locally, PIN attempts use an in-memory limiter.
-4. Connect the PRIVATE Blob store and set `BLOB_READ_WRITE_TOKEN` (or the store's supported OIDC configuration) before adding personal media. Upload the files and keep only their allowlisted paths in the server content module.
-5. Deploy. Check direct `/title/becoming` refreshes, login/logout, mobile layouts, and that an unauthenticated `/api/index?action=media&id=photo-01` returns 401. Private Blob URLs must deny unauthenticated reads. Configure variables separately for Preview and Production as appropriate.
+2. Use `npm run pin` to create a hosted PIN separate from the local setup default. Store its `ARLIX_REJOICE_PIN_HASH` and a fresh `ARLIX_SESSION_SECRET` as server environment variables. Do not prefix the variables with `VITE_`.
+3. Connect an Upstash Redis integration from Vercel Marketplace. It supplies `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Standalone Upstash databases can use `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Rejoice’s PIN check stays unavailable until this shared rate limiter is configured. Locally, PIN attempts use an in-memory limiter.
+4. Configure `ARLIX_R2_ACCOUNT_ID` and `ARLIX_R2_BUCKET` in Vercel. Use a separate Object Read only credential from the same bucket for `ARLIX_R2_ACCESS_KEY_ID` and `ARLIX_R2_SECRET_ACCESS_KEY`. Upload all allowlisted media before deploying.
+5. Verify the Vercel Preview, then configure Production and deploy. Check playback, seeking, the approved WebVTT tracks, and both profiles. Media requests without a selected profile must return 401. Signed-in guests must receive 404 for Rejoice-only media, even when opening direct media URLs.
 
 Profile sessions use signed, HttpOnly, SameSite=Strict cookies for 12 hours, with Secure on deployed HTTPS. The cookie contains a validated profile claim; guest sessions cannot be changed into Rejoice sessions by editing browser storage or the token. PIN attempts are limited to 8 per IP per 15 minutes. POST requests must match the request origin. Catalog and media responses have `private, no-store` caching. Rotating the session secret invalidates active sessions; do this when changing the PIN. Old site-wide-access sessions are rejected. Visitors can enter Her people and browse the shared collection without a PIN. Existing My List/progress remain device-local, separated by profile; profile locking does not encrypt browser storage. Selected-profile viewers can save or capture shared media.
 
@@ -92,7 +93,7 @@ The countdown is a celebration, **not a server-enforced embargo**. If a birthday
 
 - [Netflix's official TV design announcement](https://about.netflix.com/en/news/unveiling-our-innovative-new-tv-experience): prominent shortcuts, cinematic features, discovery rails.
 - [Netflix's official mobile design announcement](https://about.netflix.com/en/news/introducing-exciting-new-ways-to-find-and-enjoy-your-next-favorite-on-mobile): clear navigation and visual discovery.
-- [Vercel private storage](https://vercel.com/docs/vercel-blob/private-storage) and [Blob SDK](https://vercel.com/docs/vercel-blob/using-blob-sdk).
+- [Cloudflare R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/) and [Vercel response streaming](https://vercel.com/docs/functions/streaming-functions).
 
 Public placeholder artwork from Unsplash, identified by original image URLs:
 
@@ -143,7 +144,7 @@ Open the ÀRÍKẸ́ detail page and choose Play Episode 1 or any item in the Ep
 
 Each episode uses its own progress key (for example arike:episode-2), even though the video is shared. Continue Watching and the detail page choose the most recently watched episode. Finishing an episode offers the next one, and finishing Episode 5 removes the series from Continue Watching.
 
-To replace an intro with a finished episode later, put the new video in private-media/arike-omo-adewale/, add an allowlisted ID/path to the media map, and change that episode's mediaId. Keep episode IDs unique and stable to preserve saved progress. Upload the matching file to the PRIVATE Blob store for deployment.
+To replace an intro with a finished episode later, put the new video in private-media/arike-omo-adewale/, add an allowlisted ID/path to the media map, and change that episode's mediaId. Keep episode IDs unique and stable to preserve saved progress. Run the media upload for deployment.
 
 
 ## Private subtitles and local transcription
@@ -152,11 +153,11 @@ Season 20's Pilot uses the private video at private-media/season-20/video.mp4. I
 
 After restarting npm run dev, open Season 20, play Pilot, then choose Audio & Subtitles > English. Choose Off to hide captions. The selection is remembered in the current browser tab. Seeking and playback speed use the browser's native synchronized text track. A subtitle-load failure is reported separately without stopping the video.
 
-The episode's subtitles array in server/content.ts links the opaque ID 20-subtitles-en to season-20/video.en.vtt with contentType text/vtt. Add subtitle arrays to other episodes, or directly to a film for title-level tracks. Each entry has mediaId, language (for example en), and label (for example English). Subtitle requests use the same server authentication, no-store caching, and private Blob proxy as the videos. Never put personal subtitles in public/ or src/.
+The episode's subtitles array in server/content.ts links its approved WebVTT track to an ID in the media map. Each entry has mediaId, language (for example en), and label (for example English). Subtitle requests use the same server authentication and private R2 streaming as the videos. Never put personal subtitles in public/ or src/.
 
 For new transcription work, generate an SRT draft first, ask the user to review and correct it, and wait for their explicit confirmation before creating or replacing the VTT. The transcription helper now creates only SRT and transcript JSON files. After approval, convert the corrected SRT with npm run subtitles -- private-media/season-20/video.en.srt --reviewed --overwrite. Omit --overwrite when creating a new VTT. The converter preserves the approved text, line breaks, and timings. Existing VTT edits are preserved during subtitle styling changes. Keep timestamps in the form 00:00:01.000 --> 00:00:03.000, with a blank line between cues. Restart the server after changing subtitle metadata in content.ts; refresh/reopen the player after changing only the VTT text.
 
-For deployment, upload the generated VTT to the PRIVATE Blob store as season-20/video.en.vtt, alongside the video. Python and Whisper are only used locally when authoring captions; the deployed website does not run transcription or download models.
+For deployment, the upload command includes all mapped VTT tracks alongside the videos. Python and Whisper are used locally when authoring captions.
 
 To transcribe another local video on Windows, create an isolated authoring environment (one-time setup):
 
@@ -192,12 +193,7 @@ Choosing a profile plays a 4.4-second animation: the folded red A assembles from
 
 The intro uses `private-media/intro-audio/arlix-intro.m4a`, a 4.4-second edit of the supplied `Tudum.m4a`. The opening hit plays during the ribbon reveal and the swell carries into the colored strands. The final 0.75 seconds fade out. The Sound on/off choice is remembered in the current tab. If the browser blocks playback, Enable sound appears and the animation continues.
 
-Upload the profile intro soundtrack and the watch-player intro to the connected private Blob store when deploying.
-
-```powershell
-npm run upload -- private-media/intro-audio/arlix-intro.m4a intro-audio/arlix-intro.m4a
-npm run upload -- private-media/intro-audio/arlix-intro.mp4 intro-audio/arlix-intro.mp4
-```
+The media upload includes the profile intro soundtrack and the watch-player intro.
 
 Skip intro or Escape stops both the animation and sound immediately. Reduced-motion users get a brief static A with no cinematic zoom or soundtrack. Auth expiration and leaving the app stop the audio as well.
 

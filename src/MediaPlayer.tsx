@@ -43,18 +43,24 @@ interface Props {
   onEpisode: (episode: Episode) => void;
 }
 type Panel = "speed" | "episodes" | "audio" | null;
+type SubtitlePreference = string | null | undefined;
 const rates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-function readPlayerPreferences(): { volume: number; muted: boolean; speed: number; brightness: number; subtitleLanguage: string | null } {
+function readPlayerPreferences(): { volume: number; muted: boolean; speed: number; brightness: number; subtitleLanguage: SubtitlePreference } {
   try {
     const value = JSON.parse(sessionStorage.getItem("arlix:player-preferences") ?? "{}");
     return {
       volume: Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 ? value.volume : 1,
       muted: value.muted === true,
-      subtitleLanguage: typeof value.subtitleLanguage === "string" ? value.subtitleLanguage : null,
+      // Older versions saved null even if the viewer never chose Off.
+      subtitleLanguage: value.subtitlesOff === true ? null : typeof value.subtitleLanguage === "string" ? value.subtitleLanguage : undefined,
       speed: rates.includes(value.speed) ? value.speed : 1,
       brightness: Number.isFinite(value.brightness) && value.brightness >= 35 && value.brightness <= 150 ? value.brightness : 100,
     };
-  } catch { return { volume: 1, muted: false, speed: 1, brightness: 100, subtitleLanguage: null }; }
+  } catch { return { volume: 1, muted: false, speed: 1, brightness: 100, subtitleLanguage: undefined }; }
+}
+function preferredCaptionIndex(tracks: readonly { language: string }[], preference: SubtitlePreference) {
+  if (preference === null || !tracks.length) return -1;
+  return Math.max(0, tracks.findIndex(track => track.language === preference));
 }
 function timeLabel(seconds: number) {
   const whole = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -93,7 +99,6 @@ export default function MediaPlayer({
   const preferencesRef = useRef(preferences);
   const episodeCallback = useRef(onEpisode);
   const advanced = useRef(false);
-  const autoplayMuted = useRef(false);
   const featureReady = useRef(false);
   const [showingIntro, setShowingIntro] = useState(Boolean(src && introSrc));
   const activeSrc = showingIntro ? introSrc : src;
@@ -101,6 +106,8 @@ export default function MediaPlayer({
   const [ended, setEnded] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const drag = useRef<{ pointerId: number; target?: number } | null>(null);
+  const pendingSeek = useRef<{ position: number; resume: boolean; retried: boolean } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastSave = useRef(0);
   const audibleVolume = useRef(1);
@@ -108,13 +115,15 @@ export default function MediaPlayer({
   const startingProgress = useRef(initialProgress);
   const resumed = useRef(false);
   const [playing, setPlaying] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [visible, setVisible] = useState(true);
   const [locked, setLocked] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
-  const [seeking, setSeeking] = useState(false);
+  const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const dragging = dragPosition !== null;
   const [buffering, setBuffering] = useState(false);
   const [brightness, setBrightness] = useState(preferences.brightness);
   const [volume, setVolume] = useState(preferences.volume);
@@ -131,17 +140,23 @@ export default function MediaPlayer({
   const [captionError, setCaptionError] = useState("");
   // Each episode owns its subtitle timing; title-level tracks belong to films.
   const subtitleTracks = (episode ? episode.subtitles : title.subtitles) ?? [];
+  const defaultCaptionIndex = preferredCaptionIndex(subtitleTracks, subtitleLanguage);
+  const playWithSound = autoplayBlocked && !muted && volume > 0;
   const mediaTitle = episode?.title ?? title.title;
   const episodeIndex =
     title.episodes?.findIndex((item) => item.id === episode?.id) ?? -1;
   const nextEpisode = nextEpisodeFor(title, episode?.id);
   const nextCountdown = upNextSeconds(position, duration, speed);
-  const showUpNext = nextCountdown !== null && Boolean(nextEpisode) && !dismissedNext && !locked && !panel;
+  const showUpNext = nextCountdown !== null && Boolean(nextEpisode) && !dragging && !dismissedNext && !locked && !panel;
   const showSeriesEnd = ended && title.category === "series" && !nextEpisode && !locked && !panel;
   useEffect(() => { episodeCallback.current = onEpisode; }, [onEpisode]);
   useEffect(() => {
-    preferencesRef.current = { volume, muted: autoplayMuted.current ? preferencesRef.current.muted : muted, speed, brightness, subtitleLanguage };
-    try { sessionStorage.setItem("arlix:player-preferences", JSON.stringify(preferencesRef.current)); } catch { /* Playback works without storage. */ }
+    preferencesRef.current = { volume, muted, speed, brightness, subtitleLanguage };
+    try {
+      sessionStorage.setItem("arlix:player-preferences", JSON.stringify({
+        ...preferencesRef.current, subtitlesOff: subtitleLanguage === null,
+      }));
+    } catch { /* Playback works without storage. */ }
   }, [volume, muted, speed, brightness, subtitleLanguage]);
 
   useEffect(() => {
@@ -165,8 +180,8 @@ export default function MediaPlayer({
   }, [save]);
 
   useEffect(() => {
-    if (ended && nextEpisode && !dismissedNext && !locked && !panel) playNext(nextEpisode);
-  }, [ended, nextEpisode, dismissedNext, locked, panel, playNext]);
+    if (ended && nextEpisode && !dragging && !dismissedNext && !locked && !panel) playNext(nextEpisode);
+  }, [ended, nextEpisode, dragging, dismissedNext, locked, panel, playNext]);
 
   const finishIntro = useCallback(() => {
     setShowingIntro(false);
@@ -178,43 +193,46 @@ export default function MediaPlayer({
   useLayoutEffect(() => {
     const video = videoRef.current;
     if (!activeSrc || !video) return;
+    pendingSeek.current = null;
     const { volume, muted, speed } = preferencesRef.current;
-    autoplayMuted.current = false;
+    setAutoplayBlocked(false);
     video.volume = volume;
     video.muted = muted;
     video.playbackRate = showingIntro ? 1 : speed;
     let active = true;
+    let waitingForGesture = false;
     let introTimeout: ReturnType<typeof setTimeout> | undefined;
-    const watchForStall = () => { introTimeout ??= setTimeout(finishIntro, 5000); };
+    const watchForStall = () => {
+      if (!waitingForGesture) introTimeout ??= setTimeout(finishIntro, 5000);
+    };
+    const startIntro = () => {
+      waitingForGesture = false;
+      watchForStall();
+    };
     const clearIntroTimeout = () => { clearTimeout(introTimeout); introTimeout = undefined; };
     if (showingIntro) {
       watchForStall();
+      video.addEventListener("play", startIntro);
       video.addEventListener("waiting", watchForStall);
       video.addEventListener("playing", clearIntroTimeout);
       video.addEventListener("pause", clearIntroTimeout);
     }
-    void video.play().catch(async (error: DOMException) => {
+    void video.play().catch((error: DOMException) => {
       if (!active || error.name === "AbortError") return;
-      if (error.name === "NotAllowedError" && !video.muted) {
-        // Some browsers allow playback on navigation only when muted.
-        autoplayMuted.current = true;
-        video.muted = true;
-        try {
-          await video.play();
-          return;
-        } catch (retryError) {
-          if (!active || (retryError instanceof DOMException && retryError.name === "AbortError")) return;
-          if (autoplayMuted.current) {
-            autoplayMuted.current = false;
-            video.muted = muted;
-          }
-        }
+      if (error.name === "NotAllowedError") {
+        waitingForGesture = true;
+        clearIntroTimeout();
+        setAutoplayBlocked(true);
+        setBuffering(false);
+        setVisible(true);
+        return;
       }
       if (showingIntro) finishIntro();
     });
     return () => {
       active = false;
       clearIntroTimeout();
+      video.removeEventListener("play", startIntro);
       video.removeEventListener("waiting", watchForStall);
       video.removeEventListener("playing", clearIntroTimeout);
       video.removeEventListener("pause", clearIntroTimeout);
@@ -253,7 +271,7 @@ export default function MediaPlayer({
   const reveal = useCallback(() => {
     clearTimeout(hideTimer.current);
     setVisible(true);
-    if (playing && !panel && !locked && !seeking) {
+    if (playing && !panel && !locked && !dragging) {
       hideTimer.current = setTimeout(() => {
         if (
           !rootRef.current?.querySelector(
@@ -263,7 +281,7 @@ export default function MediaPlayer({
           setVisible(false);
       }, 1600);
     }
-  }, [playing, panel, locked, seeking]);
+  }, [playing, panel, locked, dragging]);
   useEffect(() => {
     if (showingIntro && playing && !rootRef.current?.querySelector("[data-player-control] :focus-visible")) {
       setVisible(false);
@@ -273,12 +291,9 @@ export default function MediaPlayer({
     return () => clearTimeout(hideTimer.current);
   }, [reveal, showingIntro, playing]);
   useEffect(() => {
-    const stopSeeking = () => setSeeking(false);
-    window.addEventListener("pointerup", stopSeeking);
     const changed = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", changed);
     return () => {
-      window.removeEventListener("pointerup", stopSeeking);
       document.removeEventListener("fullscreenchange", changed);
     };
   }, []);
@@ -313,15 +328,40 @@ export default function MediaPlayer({
     } else video.pause();
     reveal();
   }
-  function seekTo(value: number) {
+  const seekTo = useCallback((value: number) => {
     const video = videoRef.current;
-    if (!video || locked || !featureReady.current || !Number.isFinite(video.duration)) return;
+    if (!video || locked || !featureReady.current || !Number.isFinite(video.duration) || !Number.isFinite(value)) return;
     setEnded(false);
     const next = Math.min(Math.max(value, 0), video.duration);
-    video.currentTime = next;
+    if (Math.abs(video.currentTime - next) > 0.001) {
+      pendingSeek.current = { position: next, resume: !video.paused, retried: false };
+      video.currentTime = next;
+    }
     setPosition(next);
-    save();
     reveal();
+  }, [locked, reveal]);
+
+  useEffect(() => {
+    function finishDrag(event: PointerEvent) {
+      const activeDrag = drag.current;
+      if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
+      drag.current = null;
+      setDragPosition(null);
+      if (event.type === "pointerup" && activeDrag.target !== undefined) seekTo(activeDrag.target);
+    }
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+    return () => {
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+    };
+  }, [seekTo]);
+
+  function changeTimeline(value: number) {
+    if (drag.current) {
+      drag.current.target = value;
+      setDragPosition(value);
+    } else seekTo(value);
   }
   function skip(seconds: number) {
     if (!videoRef.current || locked || !featureReady.current) return;
@@ -331,14 +371,12 @@ export default function MediaPlayer({
   function changeVolume(value: number) {
     const video = videoRef.current;
     if (!video || locked) return;
-    autoplayMuted.current = false;
     video.volume = Math.max(0, Math.min(1, value));
     video.muted = value === 0;
   }
   function toggleMute() {
     const video = videoRef.current;
     if (!video || locked) return;
-    autoplayMuted.current = false;
     if (video.muted || video.volume === 0) {
       if (video.volume === 0) video.volume = audibleVolume.current;
       video.muted = false;
@@ -455,7 +493,12 @@ export default function MediaPlayer({
     const total = Number.isFinite(video.duration) ? video.duration : 0;
     setDuration(total);
     const progress = startingProgress.current;
-    if (
+    const retry = pendingSeek.current;
+    if (retry?.retried) {
+      const target = Math.min(retry.position, total);
+      if (target > 0) video.currentTime = target;
+      setPosition(target);
+    } else if (
       !resumed.current &&
       progress &&
       progress.seconds > 0 &&
@@ -467,9 +510,42 @@ export default function MediaPlayer({
     resumed.current = true;
     const tracks = Array.from(video.textTracks).filter(track => ["subtitles", "captions"].includes(track.kind));
     setCaptions(tracks.map((track, index) => ({ index, label: track.label || track.language || `Subtitles ${index + 1}` })));
-    const selected = tracks.findIndex(track => track.language === preferencesRef.current.subtitleLanguage);
+    const selected = preferredCaptionIndex(tracks, preferencesRef.current.subtitleLanguage);
     tracks.forEach((track, index) => { track.mode = index === selected ? "showing" : "disabled"; });
     setCaptionIndex(selected);
+  }
+  function finishSeek(video: HTMLVideoElement) {
+    if (video.seeking) return;
+    pendingSeek.current = null;
+    setBuffering(false);
+    save();
+  }
+  function playbackError(video: HTMLVideoElement) {
+    if (showingIntro) { finishIntro(); return; }
+    const seek = pendingSeek.current;
+    const code = video.error?.code;
+    if (seek && !seek.retried && (code === MediaError.MEDIA_ERR_NETWORK || code === MediaError.MEDIA_ERR_DECODE)) {
+      seek.retried = true;
+      featureReady.current = false;
+      setBuffering(true);
+      setBuffered(0);
+      video.load();
+      if (seek.resume) {
+        void video.play().catch((error: DOMException) => {
+          if (error.name === "NotAllowedError" && videoRef.current === video) {
+            setAutoplayBlocked(true);
+            setVisible(true);
+          }
+        });
+      }
+      return;
+    }
+    pendingSeek.current = null;
+    setAutoplayBlocked(false);
+    setError("This film could not load. Return to the collection and try again.");
+    setBuffering(false);
+    setPlaying(false);
+    setVisible(true);
   }
   function updatePosition() {
     const video = videoRef.current;
@@ -491,7 +567,8 @@ export default function MediaPlayer({
     setSubtitleLanguage(tracks[index]?.language ?? null);
     setCaptionError("");
   }
-  const percent = duration ? Math.min(100, (position / duration) * 100) : 0;
+  const timelinePosition = dragPosition ?? position;
+  const percent = duration ? Math.min(100, (timelinePosition / duration) * 100) : 0;
   const timeline = `linear-gradient(to right, #e50914 0%, #e50914 ${percent}%, #b1b1b1 ${percent}%, #b1b1b1 ${Math.max(percent, buffered)}%, #565656 ${Math.max(percent, buffered)}%, #565656 100%)`;
 
   return (
@@ -536,7 +613,7 @@ export default function MediaPlayer({
             if (featureReady.current && videoRef.current && Number.isFinite(videoRef.current.duration))
               setDuration(videoRef.current.duration);
           }}
-          onPlay={() => { setPlaying(true); setEnded(false); }}
+          onPlay={() => { setAutoplayBlocked(false); setPlaying(true); setEnded(false); }}
           onPlaying={() => {
             setPlaying(true);
             setBuffering(false);
@@ -555,9 +632,12 @@ export default function MediaPlayer({
           }}
           onTimeUpdate={updatePosition}
           onWaiting={() => setBuffering(true)}
-          onCanPlay={() => setBuffering(false)}
+          onCanPlay={(event) => {
+            setBuffering(false);
+            if (pendingSeek.current?.retried) finishSeek(event.currentTarget);
+          }}
           onSeeking={() => setBuffering(true)}
-          onSeeked={() => setBuffering(false)}
+          onSeeked={(event) => finishSeek(event.currentTarget)}
           onVolumeChange={() => {
             const video = videoRef.current;
             if (video) {
@@ -583,24 +663,16 @@ export default function MediaPlayer({
                 ),
               );
           }}
-          onError={() => {
-            if (showingIntro) { finishIntro(); return; }
-            setError(
-              "This film could not load. Return to the collection and try again.",
-            );
-            setBuffering(false);
-            setPlaying(false);
-            setVisible(true);
-          }}
+          onError={(event) => playbackError(event.currentTarget)}
         >
-          {!showingIntro && subtitleTracks.map(track => (
+          {!showingIntro && subtitleTracks.map((track, index) => (
             <track
               key={track.mediaId}
               kind="subtitles"
               src={`/api/index?action=media&id=${encodeURIComponent(track.mediaId)}`}
               srcLang={track.language}
               label={track.label}
-              default={track.language === subtitleLanguage}
+              default={index === defaultCaptionIndex}
               onLoad={() => setCaptionError("")}
               onError={event => { event.stopPropagation(); setCaptionError("These subtitles could not load. Refresh your session and try again."); }}
             />
@@ -669,10 +741,10 @@ export default function MediaPlayer({
               </button>
               <button
                 className="screening-icon screening-play"
-                aria-label={playing ? "Pause" : "Play"}
+                aria-label={playing ? "Pause" : playWithSound ? "Play with sound" : "Play"}
                 onClick={() => void togglePlay()}
               >
-                {buffering ? (
+                {buffering && !autoplayBlocked ? (
                   <span className="screening-spinner" aria-label="Buffering" />
                 ) : playing ? (
                   <PauseMark />
@@ -700,16 +772,19 @@ export default function MediaPlayer({
                   min="0"
                   max={duration || 1}
                   step="0.1"
-                  value={Math.min(position, duration || 0)}
+                  value={Math.min(timelinePosition, duration || 0)}
                   disabled={!duration}
-                  aria-valuetext={`${timeLabel(position)} of ${timeLabel(duration)}`}
-                  onChange={(event) => seekTo(Number(event.target.value))}
-                  onPointerDown={() => setSeeking(true)}
-                  onPointerCancel={() => setSeeking(false)}
+                  aria-valuetext={`${timeLabel(timelinePosition)} of ${timeLabel(duration)}`}
+                  onChange={(event) => changeTimeline(Number(event.target.value))}
+                  onPointerDown={(event) => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    drag.current = { pointerId: event.pointerId };
+                    setDragPosition(Number(event.currentTarget.value));
+                  }}
                   style={{ background: timeline }}
                 />
                 <span aria-label="Time remaining">
-                  {timeLabel(duration - position)}
+                  {timeLabel(duration - timelinePosition)}
                 </span>
               </div>
               <div className="screening-tools">
@@ -844,7 +919,7 @@ export default function MediaPlayer({
         </div>
       )}
       <div className="screening-announcement" role="status" aria-live="polite">
-        {notice}
+        {notice || (playWithSound ? "Press Play to start with sound." : "")}
       </div>
       {panel && (
         <PlayerPanel

@@ -10,9 +10,18 @@ export const isProfileId = (value: unknown): value is ProfileId => value === 're
 export const isDeployed = () => process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
 const hashPattern = /^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/;
 export function configurationReady() { return (process.env.ARLIX_SESSION_SECRET?.length ?? 0) >= 32; }
+export function redisRestCredentials() {
+  const env = process.env;
+  if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
+    return { url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN };
+  }
+  if (env.KV_REST_API_URL && env.KV_REST_API_TOKEN) {
+    return { url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN };
+  }
+}
 export function pinConfigurationReady() {
   return hashPattern.test(process.env.ARLIX_REJOICE_PIN_HASH ?? '') &&
-    (!isDeployed() || Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN));
+    (!isDeployed() || Boolean(redisRestCredentials()));
 }
 export async function hashPin(pin: string) {
   if (!/^\d{4}$/.test(pin)) throw new Error('Use exactly four digits for the profile PIN.');

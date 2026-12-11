@@ -1,6 +1,7 @@
 // EDIT HERE. This module stays on the server; visitors need a session to read it.
 import type { Catalog, Title } from "../src/types.ts";
 import type { ProfileId } from "./auth.ts";
+import { kindOfDays, kindOfDaysCover, kindOfDaysMedia } from "./kindOfDays.js";
 
 type CatalogTitle = Title & { profileOnly?: ProfileId };
 export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
@@ -40,23 +41,27 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
           title: "Pilot",
           description:
             "A birthday wish from Onítèmi, to his Olólùfé.",
-          duration: "Coming Dec 11",
-          "mediaId": "20-video",
-          subtitles: [{ mediaId: "20-subtitles-en", language: "en", label: "English" }]
+          duration: "89s",
+          "mediaId": "20-intro",
+          subtitles: [{ mediaId: "20-intro-subtitles-en", language: "en", label: "English" }]
         },
         {
           id: "wishes",
           title: "There's love at home",
           description:
             "Birthday wishes from the brothers and birthgivers.",
-          duration: "Coming Dec 11",
+          duration: "8m",
+          "mediaId": "20-home",
+          subtitles: [{ mediaId: "20-home-subtitles-en", language: "en", label: "English / Yoruba" }],
         },
         {
           id: "wishes-abroad",
           title: "There's love abroad",
           description:
             "Birthday wishes from everyone Rejoice loves, whom she loves as well.",
-          duration: "Coming Dec 11",
+          duration: "17m",
+          mediaId: "20-abroad",
+          subtitles: [{ mediaId: "20-abroad-subtitles-en", language: "en", label: "English / Yoruba" }],
         },
       ],
     },
@@ -66,14 +71,14 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
       subtitle: "Every great story has a beginning.",
       category: "film",
       year: "2006—",
-      duration: "51s",
+      duration: "2m",
       artwork: "/api/index?action=media&id=becoming-rejoice-cover",
       videoId: "becoming-rejoice-video",
       color: "#a15e33",
       label: "ARLIX ORIGINAL",
       tags: ["Growing up", "Life stories", "Nostalgic"],
       description:
-        "From the earliest memories to the person she is becoming. A film celebrating Rejoice, one unforgettable moment at a time.",
+        "From the earliest memories to the person she is becoming. A short film of our dear Rejoice's building blocks.",
     },
     {
       "id": "arike",
@@ -81,7 +86,7 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
       "subtitle": "Meet Rejoice Temiloluwa Adewale",
       "category": "series",
       "year": "2026",
-      "duration": "5 episodes",
+      "duration": "4 episodes",
       "artwork": "/api/index?action=media&id=arike-cover",
       "color": "#874f50",
       "tags": [
@@ -94,31 +99,31 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
         {
           "id": "episode-1",
           "title": "Episode 1: The Influencer",
-          "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
+          "description": "The Tiktoker who went viral once, and serves us quality content.",
           "duration": "208s",
           "mediaId": "arike-ep1",
           "thumbnailId": "arike-ep1-thumbnail"
         },
         {
           "id": "episode-2",
-          "title": "Episode 2: Akorin Ogo",
-          "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
-          "duration": "30s",
-          "mediaId": "arike-video",
+          "title": "Episode 2: Chief Justice",
+          "description": "From intention to oath to service. She's Southeastern's SGA Chief Justice",
+          "duration": "5m",
+          "mediaId": "arike-ep2",
           "thumbnailId": "arike-ep2-thumbnail"
         },
         {
           "id": "episode-3",
           "title": "Episode 3: The Goofball",
-          "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
-          "duration": "30s",
-          "mediaId": "arike-video",
+          "description": "Trust her to always bring the vibe. A whole lot of fun, her",
+          "duration": "3m",
+          "mediaId": "arike-ep3",
           "thumbnailId": "arike-ep3-thumbnail"
         },
         {
           "id": "episode-4",
           "title": "Episode 4: Slayyy",
-          "description": "The ÀRÍKẸ́ intro. A first look at another shade of Rejoice.",
+          "description": "Face card of astronomical magnitude. The fearfully and wonderfully made.",
           "duration": "126s",
           "mediaId": "arike-ep4",
           "thumbnailId": "arike-ep4-thumbnail"
@@ -127,6 +132,7 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
     },
     {
       id: "dear-rejoice",
+      profileOnly: "rejoice",
       title: "Dear Rejoice",
       subtitle: "Some things are better said in a letter.",
       category: "letter",
@@ -139,10 +145,16 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
       description:
         "Words to keep, from people who are glad she exists. Open an envelope. Stay a little while.",
       letter: [
-        "Dear Rejoice,",
-        "This is where your letter begins. Tell her about a memory you keep coming back to, something you admire about her, or a moment when she made your world a little brighter.",
-        "There is no perfect way to say it. Just say it like you mean it. Replace these words with your own before the birthday premiere.",
-        "With all the love,\nYour person",
+        "Dear Rejoice Temiloluwa Adewale,",
+        "We met under a \"coincidental\" set of circumstances, really divinely arranged. And I am glad we did. I'm glad you exist. I am glad you're the love of my life.",
+        "It has been the ride of my life. I really can't imagine a world which we never met. A world where I don't see your beautiful face, smile, and laugh everyday.",
+        "There is so much to say, and everything being said today, you deserve them and more.",
+        "You have shown up for your people, and you have shown up for me. You get to experience that in reverse today. I hope you feel loved, appreciated, and celebrated.",
+        "Keep being yourself, and keep being the best version of yourself. You are a gift to this world, and I am glad you exist.",
+        "You are strong. Nothing can dim your light. Nothing will dim your light. You're a woman blessed among women. You're covered and favoured by the Father of Light",
+        "I love you. I am rooting for you. I am always here for you. I am incredibly proud of you.",
+        "I pray we spend many more decades together. Say \"I do\" with these guys as witnesses, with God as the seal.",
+        "With all the love,\nSamuel",
       ],
     },
     {
@@ -152,26 +164,19 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
       subtitle: "No script. Just us.",
       category: "film",
       year: "The good years",
-      duration: "Memory reel",
-      artwork: "/art/friends.jpg",
+      duration: kindOfDays.length + " memories",
+      artwork: "/api/index?action=media&id=" + kindOfDaysCover,
       color: "#687468",
       tags: ["Friendship", "Unscripted", "Feel-good"],
       description:
-        "The adventures, the inside jokes, the spontaneous plans. A home for a video made from the days you wish you could replay.",
-      episodes: [
-        {
-          id: "reel",
-          title: "The good-day reel",
-          description:
-            "Connect a private video to this episode to bring the memories to life.",
-          duration: "Your video",
-        },
-      ],
+        "A reel of moments from the days you wish you could replay.",
+      reel: kindOfDays,
     },
     {
       id: "twenty-reasons",
+      profileOnly: "rejoice",
       title: "20 Reasons",
-      subtitle: "And honestly, we could keep going.",
+      subtitle: "Twenty of many more",
       category: "letter",
       year: "For Rejoice",
       duration: "20 little notes",
@@ -179,12 +184,28 @@ export const catalog: Omit<Catalog, "titles"> & { titles: CatalogTitle[] } = {
       color: "#802732",
       tags: ["Love notes", "A little surprise", "Twenty"],
       description:
-        "Twenty reasons she makes life better. Write your own, make them specific, and let this become a little time capsule.",
+        "Twenty reasons you make life better. For me. For all of us. Twenty reasons Rejoice is special.",
       letter: [
-        "One. The way you make an ordinary day feel special.",
-        "Two. The stories only you could tell.",
-        "Three. The person you are becoming.",
-        "Your turn. Replace these sample notes with twenty things you love about Rejoice.",
+        "You're beautiful. God took His time to sculpt you, and we get to witness the masterpiece that you are.",
+        "You're intelligent. A beautiful mind. My genius lawyer.",
+        "You're caring. You care about your people, and you're willing to do anything for them",
+        "You're careful. You think about the details, and you are very meticulous.",
+        "You're funny.",
+        "You're favoured. Favour does surround you like a shield. A grace follows you, and it is evident in your the things that fall into place for you.",
+        "You're inspirational. You inspire me to be a better person, and you inspire others to be the best versions of themselves.",
+        "You're colourful. You add beauty to everyone's day, and you make life more vibrant.",
+        "You're stylish. EVERYTHING looks good on you! And one reason I look forward to seeing you everyday is how good you look. Slayyy fr.",
+        "You're Godly. My WOG! Our minister! The darling of heaven.",
+        "You're strong. Many hurdles you have faced, and all of them you have successfully crossed with strength!",
+        "You're helpful. You always go out of your way to help others, and it doesn't go unnoticed.",
+        "You're ambitious. You have big dreams and the drive to make them a reality.",
+        "You're determined. You don't take no for an answer, and you're willing to try until you achieve those big ambitions.",
+        "You're authentic. You're not afraid to just be yourself, and it works out beautifully.",
+        "You're confident. You show inspiring audacity and pursue what the improbable with courage. (Un)coinicidentally, the odds are always in your favour.",
+        "You're protective. You always look out for your people... Latifah can attest. Side eye.",
+        "You're cute. You're face card? 100. Smile? Heavenly. Voice? Angelic.",
+        "You're my love. I mean, yup. I love you. And it is comforting to know you love me too. You're my favourite person!",
+        "You're unique. What can I say more babe? You're one in a million and my/our/the world's a better place because you're in it!",
       ],
     },
     {
@@ -219,6 +240,7 @@ export function mediaVisibleToProfile(id: string, profile: ProfileId) {
     return (artwork.pathname === "/api/index" && artwork.searchParams.get("action") === "media" && artwork.searchParams.get("id") === id) ||
       title.videoId === id || title.subtitles?.some(track => track.mediaId === id) ||
       title.gallery?.some(photo => photo.mediaId === id) ||
+      title.reel?.some(item => item.mediaId === id || (item.kind === "video" && item.posterId === id)) ||
       title.episodes?.some(episode => episode.mediaId === id || episode.thumbnailId === id ||
         episode.subtitles?.some(track => track.mediaId === id));
   });
@@ -226,9 +248,10 @@ export function mediaVisibleToProfile(id: string, profile: ProfileId) {
 }
 
 // Personal files NEVER go in public/ or src/. Add opaque IDs here, then use those
-// IDs in artwork (/api/index?action=media&id=...), videoId, episodes or gallery.
+// IDs in artwork (/api/index?action=media&id=...), videoId, episodes, gallery or a reel.
 export const media: Record<string, { pathname: string; contentType: string }> =
   {
+    ...kindOfDaysMedia,
     "arlix-intro": {
       pathname: "intro-audio/arlix-intro.m4a",
       contentType: "audio/mp4",
@@ -245,12 +268,16 @@ export const media: Record<string, { pathname: string; contentType: string }> =
       pathname: "becoming-rejoice/video.mp4",
       contentType: "video/mp4",
     },
-    "arike-video": {
-      pathname: "arike-omo-adewale/video.mp4",
-      contentType: "video/mp4",
-    },
     "arike-ep1": {
       pathname: "arike-omo-adewale/ep1.mp4",
+      contentType: "video/mp4",
+    },
+    "arike-ep2": {
+      pathname: "arike-omo-adewale/ep2.mp4",
+      contentType: "video/mp4",
+    },
+    "arike-ep3": {
+      pathname: "arike-omo-adewale/ep3.mp4",
       contentType: "video/mp4",
     },
     "arike-ep4": {
@@ -277,14 +304,30 @@ export const media: Record<string, { pathname: string; contentType: string }> =
         pathname: "arike-omo-adewale/cover.jpg",
         contentType: "image/jpeg",
       },
-    "20-subtitles-en": {
-      pathname: "season-20/video.en.vtt",
+    "20-intro-subtitles-en": {
+      pathname: "season-20/intro/video.en.vtt",
       contentType: "text/vtt",
     },
-    "20-video": {  
-        pathname: "season-20/video.mp4",
+    "20-intro": {
+        pathname: "season-20/intro/video.mp4",
         contentType: "video/mp4",
       },
+    "20-home": {
+      pathname: "season-20/home/video.mp4",
+      contentType: "video/mp4",
+    },
+    "20-home-subtitles-en": {
+      pathname: "season-20/home/video.en.vtt",
+      contentType: "text/vtt",
+    },
+    "20-abroad": {
+      pathname: "season-20/abroad/video.mp4",
+      contentType: "video/mp4",
+    },
+    "20-abroad-subtitles-en": {
+      pathname: "season-20/abroad/video.en.vtt",
+      contentType: "text/vtt",
+    },
 
     "lol-video": {
       pathname: "love-on-lens/video.mp4",
